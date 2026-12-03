@@ -1,0 +1,65 @@
+{
+ "roles": {
+  "rahim": {
+   "char": "rahim"
+  },
+  "rahima": {
+   "char": "rahima"
+  }
+ },
+ "scenes": [
+  {
+   "s": 0.0,
+   "e": 3.17,
+   "place": "road",
+   "mood": "day",
+   "cast": [
+    {
+     "who": "rahim",
+     "walk": [
+      60,
+      480
+     ]
+    }
+   ],
+   "fx": []
+  },
+  {
+   "s": 3.17,
+   "e": 6.28,
+   "place": "pond",
+   "mood": "dusk",
+   "cast": [
+    {
+     "who": "rahim"
+    },
+    {
+     "who": "rahima",
+     "expr": "happy",
+     "fly": false
+    }
+   ],
+   "fx": []
+  },
+  {
+   "s": 6.28,
+   "e": 13.54,
+   "place": "ruin",
+   "mood": "night",
+   "cast": [
+    {
+     "who": "rahim",
+     "expr": "surprised"
+    },
+    {
+     "who": "petni",
+     "pos": "right"
+    }
+   ],
+   "fx": [
+    "fog",
+    "dark"
+   ]
+  }
+ ]
+}

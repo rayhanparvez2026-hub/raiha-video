@@ -1,0 +1,6 @@
+node_modules/
+out/
+.browser-path
+.gl-mode
+public/voice.mp3
+public/sfx/
