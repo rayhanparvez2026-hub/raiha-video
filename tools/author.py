@@ -6,7 +6,7 @@ it reads the SRT and writes src/scenes.tsx plus the SPEAK / SCENE_TAGS / SFX par
 following skill/SKILL.md and the reference files. The result is type-checked (tsc) and, if it fails,
 the errors are sent back to the model to fix (up to 4 rounds).
 
-Env: GEMINI_API_KEY (required), GEMINI_MODELS (optional, comma list, default gemini-2.5-pro,gemini-2.5-flash)
+Env: GEMINI_API_KEY (required), GEMINI_MODELS (optional, comma list; default = auto-discovered from the API, best first)
 Exit code 0 = src/scenes.tsx and src/data.ts are ready. Non-zero = caller should fall back to auto scenes.
 """
 import json, os, re, subprocess, sys, time, urllib.request, urllib.error
@@ -15,7 +15,31 @@ START = time.time()
 srt, mp3 = sys.argv[1], sys.argv[2]
 INS = open(sys.argv[3], encoding='utf-8').read().strip()[:8000] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else ''
 KEY = os.environ.get('GEMINI_API_KEY', '')
-MODELS = [m.strip() for m in os.environ.get('GEMINI_MODELS', 'gemini-2.5-pro,gemini-2.5-flash').split(',') if m.strip()]
+def discover_models():
+    """Ask the API which models this key can use; best first (pro, then flash, then lite)."""
+    try:
+        url = f'https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key={KEY}'
+        with urllib.request.urlopen(url, timeout=60) as r:
+            items = json.load(r).get('models', [])
+    except Exception as e:
+        print('model list failed', str(e)[:150], flush=True); items = []
+    ranked = []
+    for it in items:
+        n = it.get('name', '').replace('models/', '')
+        if not n.startswith('gemini-') or 'generateContent' not in it.get('supportedGenerationMethods', []): continue
+        if re.search(r'image|tts|live|audio|embed|robot|computer|aqa|vision|thinking|learnlm|gemma|exp', n): continue
+        v = re.match(r'gemini-(\d+(?:\.\d+)?)', n)
+        ver = float(v.group(1)) if v else 0
+        tier = 3 if '-pro' in n else (1 if 'lite' in n else 2)
+        stable = 0 if 'preview' in n else 1
+        ranked.append(((tier, stable, ver), n))
+    ranked.sort(reverse=True)
+    names = [n for _, n in ranked][:6]
+    print('models found:', names, flush=True)
+    return names
+
+_env = os.environ.get('GEMINI_MODELS', '').strip()
+MODELS = [m.strip() for m in _env.split(',') if m.strip()] if _env else (discover_models() or ['gemini-3.8-flash', 'gemini-3.5-flash-lite'])
 if not KEY:
     print('no GEMINI_API_KEY'); sys.exit(2)
 
