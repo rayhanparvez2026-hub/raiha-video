@@ -84,20 +84,32 @@ except Exception:
     rms = []
 if used_speakers and not rms:
     print("WARN  src/rms.json is empty: mouths follow the SPEAK windows only (no silence detection).\n  -> python3 tools/make_rms.py public/voice.mp3 src/rms.json")
-elif rms and total and abs(len(rms) / 30 - total) > 3:
+elif used_speakers and rms:
+    try:
+        vis = json.load(open(os.path.join(ROOT, 'src/vis.json')))
+    except Exception:
+        vis = {}
+    if not vis.get('v'):
+        print("WARN  src/vis.json is empty: mouths would only follow the loudness (less human). Run again:\n  -> python3 tools/make_rms.py public/voice.mp3 src/rms.json   (it writes src/vis.json too)")
+if rms and total and abs(len(rms) / 30 - total) > 3:
     print(f"WARN  rms.json covers {len(rms)/30:.1f}s but TOTAL is {total}s: regenerate it from the final voice.mp3 (python3 tools/make_rms.py public/voice.mp3 src/rms.json)")
+
+# ---- ghost scenes: fear tremble only while the characters are frightened
+_sc = story_files.get('src/scenes.tsx', '')
+if re.search(r"char=['\"](petni|brahmadaitya|bhoyonkor-bhut|bhoyonkor-chele-bhut)['\"]", _sc) and 'fear=' not in _sc and 'shake=' not in _sc:
+    print("WARN  a ghost appears but no frightened character trembles: use <Person fear={scared(t, a, b)}> only for the seconds the character is scared (SKILL.md 5c)")
+for _m in re.finditer(r"shake=\{\[\s*(?:T\()?([\d.]+)\)?\s*,\s*(?:T\()?([\d.]+)\)?", _sc):
+    _a, _b = float(_m.group(1)), float(_m.group(2))
+    if 'T(' in _m.group(0): _b *= 30; _a *= 30
+    if _b - _a > 90:
+        print(f"WARN  a <Stage shake> lasts {(_b-_a)/30:.1f}s: keep it to 1-2 s at the moment of fright, never the whole scene")
 
 # ---- sounds
 presets = set(re.findall(r"^\s{2}(\w+): \(", rd('tools/new_sfx.mjs'), flags=re.M))
-base = {'stamp', 'pad'}  # made by gen-sfx.mjs
+base = {'tick', 'pop', 'stamp', 'printer', 'whoosh', 'pad', 'drone'}  # made by gen-sfx.mjs
 have_sfx = {os.path.splitext(os.path.basename(p))[0] for p in glob.glob(os.path.join(ROOT, 'public/sfx/*.wav'))}
 used_sfx = set(re.findall(r"\[\s*['\"]([\w-]+)['\"]\s*,\s*[\d.]+\s*,\s*[\d.]+\s*\]", story_files['src/data.ts'])) | set(re.findall(r"sfx/([\w-]+)\.wav", story_files['src/Video.tsx']))
-# the user does not want tick-tick, pop, whoosh/hiss or printer noises in any video
-BANNED = {'tick', 'pop', 'whoosh', 'printer', 'wind', 'whisper'}
-for n in sorted(used_sfx & BANNED):
-    missing += 1
-    print(f"BANNED sound '{n}' (no tick, pop, whoosh or hiss sounds)\n  -> remove it from SFX in data.ts / Video.tsx")
-for n in sorted(used_sfx - have_sfx - BANNED):
+for n in sorted(used_sfx - have_sfx):
     missing += 1
     if n in base:
         print(f"MISSING sound '{n}'\n  -> node gen-sfx.mjs")
@@ -105,6 +117,20 @@ for n in sorted(used_sfx - have_sfx - BANNED):
         print(f"MISSING sound '{n}' (preset exists)\n  -> node tools/new_sfx.mjs {n}")
     else:
         print(f"MISSING sound '{n}' (no preset)\n  -> node tools/new_sfx.mjs custom {n} --freq 220 --dur 1 --decay 4 --noise 0.2   (or add a preset)")
+
+# ---- sound quality: no hiss ("sha sha") in any sound the video uses, and every cue sits inside the video
+_ca = subprocess.run([sys.executable, os.path.join(ROOT, 'tools/check_audio.py')], capture_output=True, text=True)
+for _l in _ca.stdout.splitlines():
+    if _l.startswith(('FAIL', 'WARN', '  ->')):
+        print(_l)
+if _ca.returncode != 0:
+    missing += 1
+_tot = re.search(r"export const TOTAL\s*=\s*([\d.]+)", story_files['src/data.ts'])
+for _n, _t, _v in re.findall(r"\[\s*['\"]([\w-]+)['\"]\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\]", story_files['src/data.ts']):
+    if _tot and float(_t) > float(_tot.group(1)):
+        print(f"WARN sound cue '{_n}' at {_t}s is after the end of the video")
+    if float(_v) > 0.9:
+        print(f"WARN sound cue '{_n}' volume {_v} is very loud: effects sit under the voice (0.2 - 0.6)")
 
 # ---- story inputs: voice, lip-sync data, leftover sample story, TOTAL
 data = story_files['src/data.ts']
@@ -114,16 +140,13 @@ if not os.path.exists(vp):
     print("MISSING public/voice.mp3\n  -> copy the narration MP3 to public/voice.mp3")
 else:
     rp = os.path.join(ROOT, 'src/rms.json')
-    no_voice = re.search(r'NO_VOICE\s*=\s*true', data) is not None  # captions-only dialogue demo (silent voice.mp3)
-    if no_voice:
-        print("INFO  NO_VOICE demo: silent voice.mp3, rms.json stays [] so mouths follow the SPEAK windows")
-    elif not os.path.exists(rp) or len(rd('src/rms.json').strip()) < 10:
+    if not os.path.exists(rp) or len(rd('src/rms.json').strip()) < 10:
         missing += 1
         print("MISSING lip-sync data (src/rms.json is empty: mouths would not move)\n  -> python3 tools/make_rms.py public/voice.mp3 src/rms.json")
     try:
         dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', vp], capture_output=True, text=True).stdout.strip())
         m = re.search(r'TOTAL\s*=\s*([\d.]+)', data)
-        lo = dur - 0.3 if ('CLIP-EXACT' in data or no_voice) else dur + 0.5  # a clip cut from a longer narration may end right after the voice
+        lo = dur - 0.3 if 'CLIP-EXACT' in data else dur + 0.5  # a clip cut from a longer narration may end right after the voice
         if m and not (lo <= float(m.group(1)) <= dur + 3.5):
             missing += 1
             print(f"WRONG TOTAL in data.ts: {m.group(1)} but the voice is {dur:.1f} s\n  -> set TOTAL = {dur + 1.5:.1f}")
@@ -154,6 +177,10 @@ for chunk in re.split(r'\n(?=export const )', sc):
         print(f"WARN scene {name}: the road runs towards the viewer but the character walks sideways. Use walkOn(t, 'ahead', 640, 760, start, end) (see references/template-api.md)")
     if across and re.search(r'walkRoad\(|walkOn\([^)]*ahead', chunk):
         print(f"WARN scene {name}: the road runs left <-> right but the character walks towards / away from the viewer. Use walkOn(t, 'across', 60, 480, start, end)")
+
+# fear-beat rule: a separate <EyesGlow> cannot follow a character's head (it once landed on the legs)
+if '<EyesGlow' in rd('src/scenes.tsx'):
+    print("WARN scenes.tsx uses <EyesGlow>: for a ghost CHARACTER do not use it, the red eyes are drawn on the character's own eyes by <Person redEyes> (automatic for petni / brahmadaitya). Keep <EyesGlow> only for eyes with no character (a dark doorway or bush).")
 
 print('\nOK: every character, prop, effect and sound used by the story exists.' if not missing else f'\n{missing} missing item(s): create them with the commands above, then run this check again.')
 sys.exit(1 if missing else 0)

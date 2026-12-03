@@ -54,7 +54,7 @@ for s in sc:
     if s['shot'] is None: del s['shot']
 json.dump({'roles': roles, 'scenes': sc}, open('src/story.json','w'), ensure_ascii=False, indent=1)
 open('src/data.ts','w', encoding='utf-8').write(
- "import rms from './rms.json';\nexport const RMS: number[] = rms as number[];\n"
+ "import rms from './rms.json';\nimport vis from './vis.json';\nexport const RMS: number[] = rms as number[];\nexport const VIS: { v: string; o: string } = vis as { v: string; o: string };\n"
  f"export const TOTAL = {total};\n"
  "export type Cap = { s: number; e: number; t: string; who?: string };\n"
  f"export const CAPS: Cap[] = {json.dumps(caps, ensure_ascii=False)};\n"

@@ -8,7 +8,7 @@ import { C } from './theme';
  *   <LightningFlash f={f} at={[48, 120]} />     white flash + dark bolt at frame(s) in `at`
  *   <Darkness f={f} from={60} to={90} hole={[270,520,140]} />   scene goes dark; optional lit circle [cx,cy,r] with a soft edge
  *   <Vignette color="#000" strength={0.6} />    dark/red edges for fear
- *   <EyesGlow x y s f />                        pair of glowing eyes in the dark
+ *   <EyesGlow x y s f />                        pair of glowing eyes in the dark. NOT for ghost characters: they use <Person redEyes> (automatic for petni / brahmadaitya), which sits on their own eyes
  *   <CreepShadow x y from to f />               a shadow that slowly grows/approaches
  *   <Pulse f color rate />                      slow red pulse (heartbeat feeling)
  *   <Fade f from to />                          cut to black / blink

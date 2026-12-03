@@ -54,14 +54,55 @@ export const Ground: React.FC<{ y?: number; color?: string; dark?: string }> = (
     {[40, 130, 210, 300, 380, 470].map((x, i) => <path key={i} d={`M${x} ${y + 40 + (i % 3) * 30} q6 -12 12 0 M${x + 8} ${y + 40 + (i % 3) * 30} q4 -14 8 0`} stroke={dark} strokeWidth={3} fill="none" strokeLinecap="round" />)}
   </>
 );
-/** low rolling mist; put it in FRONT of the ground and behind the characters */
-export const Fog: React.FC<{ y?: number; f?: number; opacity?: number }> = ({ y = 590, f = 0, opacity = 0.22 }) => (
-  <g opacity={opacity}>
-    {[0, 1, 2].map((i) => (
-      <ellipse key={i} cx={120 + i * 150 + wob(f, 25, 60, i)} cy={y + i * 18} rx={150} ry={22} fill="#dfe8ee" />
-    ))}
-  </g>
-);
+/** Global kuyasha strength: 0.5 = half of the original look. Applies to every <Fog>, whatever its `opacity`. Set to 1 for the old strength. */
+export const FOG_STRENGTH = 0.5;
+/** Kuyasha (mist): 15 cloud-like clusters of soft feather-edged puffs that drift across the WHOLE frame at different heights,
+ *  sizes and speeds. Put it in FRONT of the ground and behind the characters. The `*Night` backgrounds already include it.
+ *  `y` is kept for compatibility only; `opacity` = overall strength (0.22 default, 0.12 for a barely-there mist). */
+export const Fog: React.FC<{ y?: number; f?: number; opacity?: number }> = ({ y = 590, f = 0, opacity = 0.22 }) => {
+  const k = (opacity / 0.22) * FOG_STRENGTH;
+  // cloud-like mist (megh megh): each cloud is a cluster of overlapping feather-edged puffs, so the mist has billowy, uneven
+  // density instead of straight bands. Clouds drift across the whole frame at different heights, sizes and speeds.
+  const PUFFS: number[][] = [[-120, 8, 70], [-62, -14, 88], [0, 6, 100], [64, -10, 84], [126, 10, 68], [-30, 26, 62], [40, 24, 60]];
+  const clouds = [
+    { y: 20, s: 1.2, sp: 0.38, x: 300, a: 0.3 },
+    { y: 75, s: 1.4, sp: -0.4, x: 60, a: 0.32 },
+    { y: 125, s: 1.0, sp: 0.5, x: 560, a: 0.3 },
+    { y: 150, s: 1.1, sp: 0.42, x: 80, a: 0.34 },
+    { y: 250, s: 1.3, sp: -0.3, x: 420, a: 0.36 },
+    { y: 350, s: 1.0, sp: 0.55, x: 700, a: 0.32 },
+    { y: 440, s: 1.4, sp: -0.45, x: 230, a: 0.38 },
+    { y: 530, s: 1.2, sp: 0.36, x: 560, a: 0.38 },
+    { y: 620, s: 1.45, sp: -0.52, x: 40, a: 0.38 },
+    { y: 710, s: 1.2, sp: 0.4, x: 330, a: 0.36 },
+    { y: 800, s: 1.35, sp: -0.34, x: 600, a: 0.34 },
+    { y: 890, s: 1.1, sp: 0.3, x: 180, a: 0.3 },
+    { y: 220, s: 0.8, sp: -0.7, x: 650, a: 0.24 },
+    { y: 580, s: 0.85, sp: 0.75, x: 150, a: 0.24 },
+    { y: 760, s: 0.8, sp: -0.8, x: 480, a: 0.22 },
+  ];
+  const W = 540 + 2 * 300;
+  return (
+    <g pointerEvents="none">
+      <defs>
+        <radialGradient id="fog-puff">
+          {[[0, 0.8], [0.3, 0.55], [0.55, 0.28], [0.8, 0.08], [1, 0]].map(([o, a], i) => <stop key={i} offset={o} stopColor="#dbe5ee" stopOpacity={a} />)}
+        </radialGradient>
+      </defs>
+      {clouds.map((c, i) => {
+        const cx = (((c.x + f * c.sp) % W) + W) % W - 300;
+        const breathe = 1 + 0.06 * Math.sin(f / (100 + i * 19) + i);
+        return (
+          <g key={i} transform={`translate(${cx},${c.y + Math.sin(f / (110 + i * 17) + i) * 6}) scale(${c.s * breathe},${c.s * 0.8 * breathe})`} opacity={Math.min(1, c.a * k * 0.32 * Math.min(1, 0.2 + c.y / 520) * (1 + 0.1 * Math.max(0, Math.min(1, 1.6 - Math.abs(c.y - 480) / 130))))}>
+            {PUFFS.map(([dx, dy, r], n) => (
+              <circle key={n} cx={dx * (i % 2 ? -1 : 1)} cy={dy + Math.sin(f / 80 + n + i) * 3} r={r} fill="url(#fog-puff)" />
+            ))}
+          </g>
+        );
+      })}
+    </g>
+  );
+};
 /** Soft light halo (smooth radial falloff). Use this for every lamp / fire / lantern glow: a flat `<circle opacity>` shows a hard visible ring. */
 export const SoftGlow: React.FC<{ cx?: number; cy?: number; r: number; color: string; opacity?: number }> = ({ cx = 0, cy = 0, r, color, opacity = 1 }) => {
   const id = `sg-${color.replace('#', '')}`;
@@ -87,10 +128,79 @@ export const Lantern: React.FC<{ x: number; y: number; s?: number; f?: number; l
   </g>
 );
 
+/** BHOYONKOR GACH (scary tree): gnarled trunk with a dark hollow and two glowing red eyes inside it, claw-like branches that reach out
+ *  and sway, drooping vines and crows. Use it as THE fear object: `<Tree {...fearSpot('scary', 1.5)} kind="scary" f={f} />`. */
+export const ScaryTree: React.FC<{ x: number; y: number; s?: number; f?: number; eyes?: boolean }> = ({ x, y, s = 1, f = 0, eyes = true }) => {
+  const sway = (a: number, per: number, ph = 0) => Math.sin(f / per + ph) * a;
+  const blink = f % 150 < 4 ? 0.1 : 1;
+  const pulse = 0.8 + 0.2 * Math.sin(f / 7);
+  const bark = '#2b221d', dark = '#0d0a09';
+  const claw = (d: string, w: number, fingers: string) => (
+    <g stroke={bark} strokeLinecap="round" strokeLinejoin="round" fill="none">
+      <path d={d} strokeWidth={w} />
+      <path d={fingers} strokeWidth={Math.max(2, w * 0.38)} />
+    </g>
+  );
+  const crow = (cx: number, cy: number, k: number, fl: number) => (
+    <g transform={`translate(${cx},${cy}) scale(${k * fl},${k})`} fill="#07060a">
+      <ellipse rx={9} ry={5.5} /><circle cx={9} cy={-3} r={4} /><path d="M12 -4 L20 -2 L12 -1Z" /><path d="M-8 -1 L-20 3 L-9 3Z" />
+      <path d="M-2 4 L-3 9 M3 4 L4 9" stroke="#07060a" strokeWidth={1.2} />
+    </g>
+  );
+  return (
+    <g transform={`translate(${x},${y}) scale(${s})`}>
+      <defs>
+        <radialGradient id="st-eye">
+          {[[0, 0.85], [0.35, 0.5], [0.65, 0.18], [1, 0]].map(([o, a], i) => <stop key={i} offset={o} stopColor="#ff2a1f" stopOpacity={a} />)}
+        </radialGradient>
+      </defs>
+      <ellipse cy={3} rx={74} ry={10} fill="#000" opacity={0.35} />
+      {/* roots + trunk */}
+      <path d="M-34 0 Q-58 2 -78 12 M-26 0 Q-36 10 -46 18 M36 0 Q60 4 80 12 M28 0 Q40 12 52 18" stroke={bark} strokeWidth={9} fill="none" strokeLinecap="round" />
+      <path d="M-36 2 Q-27 -40 -23 -92 Q-22 -142 -16 -178 L18 -180 Q24 -136 27 -92 Q31 -40 42 2Z" fill={bark} stroke={OL} strokeWidth={3} strokeLinejoin="round" />
+      <path d="M20 -178 Q26 -136 29 -92 Q33 -40 44 0" stroke="#6d5b4d" strokeWidth={2.4} fill="none" opacity={0.55} strokeLinecap="round" />
+      <path d="M-14 -20 Q-18 -60 -12 -96 M12 -30 Q18 -70 14 -120 M-6 -140 Q-9 -160 -4 -176 M22 -50 Q26 -70 24 -92" stroke={dark} strokeWidth={2.4} fill="none" strokeLinecap="round" opacity={0.8} />
+      {/* hollow with red eyes */}
+      <ellipse cx={2} cy={-96} rx={19} ry={29} fill="#2a2019" />
+      <ellipse cx={2} cy={-96} rx={16} ry={26} fill="#030203" />
+      {eyes && [-7, 11].map((ex, i) => (
+        <g key={i} transform={`translate(${ex},${-102}) scale(1,${blink})`}>
+          <circle r={15} fill="url(#st-eye)" opacity={0.6 * pulse} />
+          <ellipse rx={5.4} ry={3.4} fill="#ff2a1f" opacity={0.95} />
+          <ellipse rx={1.3} ry={2.8} fill="#fff1c9" />
+        </g>
+      ))}
+      {/* claw branches */}
+      <g transform={`rotate(${sway(1.6, 70)} -10 -150)`}>
+        {claw('M-12 -150 Q-62 -196 -104 -176 Q-130 -164 -142 -132', 9, 'M-104 -176 L-124 -200 M-118 -168 L-146 -176 M-142 -132 L-152 -108 M-142 -132 L-132 -104')}
+      </g>
+      <g transform={`rotate(${sway(1.4, 83, 1.5)} 12 -160)`}>
+        {claw('M12 -160 Q62 -212 106 -192 L128 -222', 8, 'M106 -192 L138 -182 M128 -222 L146 -236 M128 -222 L122 -246')}
+      </g>
+      <g transform={`rotate(${sway(2, 64, 3)} -14 -128)`}>
+        {claw('M-16 -128 Q-74 -138 -92 -96 Q-100 -76 -94 -52', 8, 'M-94 -52 L-104 -34 M-94 -52 L-92 -30 M-94 -52 L-82 -34')}
+      </g>
+      <g transform={`rotate(${sway(1.8, 76, 4.5)} 22 -120)`}>
+        {claw('M24 -122 Q74 -128 96 -92 Q104 -72 98 -50', 7, 'M98 -50 L108 -32 M98 -50 L96 -28 M98 -50 L86 -32')}
+      </g>
+      <path d="M-2 -178 L-8 -222 M6 -180 L16 -226 M0 -180 L2 -240" stroke={bark} strokeWidth={6} strokeLinecap="round" />
+      {/* hanging vines */}
+      {[[-76, -176, 48], [-40, -184, 30], [64, -192, 56], [112, -190, 36]].map(([vx, vy, vl], i) => (
+        <path key={i} d={`M${vx} ${vy} q${3 + sway(3, 40, i)} ${vl / 2} ${sway(5, 36, i * 2)} ${vl}`} stroke="#2a2420" strokeWidth={2.2} fill="none" strokeLinecap="round" />
+      ))}
+      {/* crows */}
+      {crow(-122, -196, 0.9, 1)}
+      {crow(120, -198, 0.8, -1)}
+      {crow(-3 + sway(1, 90), -242, 0.7, 1)}
+    </g>
+  );
+};
+
 // ---------------------------------------------------------------- trees and plants (gaspala)
-/** kind: 'banyan' (boro bot gach), 'palm' (taal/narkel), 'mango' (aam gach), 'dead' (nyara, shukno gach), 'bamboo' (bansh jhar) */
-export const Tree: React.FC<{ x: number; y: number; s?: number; kind?: 'banyan' | 'palm' | 'mango' | 'dead' | 'bamboo'; f?: number; tone?: string }> = ({ x, y, s = 1, kind = 'mango', f = 0, tone }) => {
-  const leaf = tone ?? { banyan: '#2f5a35', palm: '#3d7a45', mango: '#3a6b3a', dead: '#000', bamboo: '#5c8a45' }[kind];
+/** kind: 'scary' (bhoyonkor gach: hollow with red eyes, claw branches, crows; use with fearSpot), 'banyan' (boro bot gach), 'palm' (taal/narkel), 'mango' (aam gach), 'dead' (nyara, shukno gach), 'bamboo' (bansh jhar) */
+export const Tree: React.FC<{ x: number; y: number; s?: number; kind?: 'banyan' | 'palm' | 'mango' | 'dead' | 'bamboo' | 'scary'; f?: number; tone?: string }> = ({ x, y, s = 1, kind = 'mango', f = 0, tone }) => {
+  if (kind === 'scary') return <ScaryTree x={x} y={y} s={s} f={f} />;
+  const leaf = tone ?? { banyan: '#2f5a35', palm: '#3d7a45', mango: '#3a6b3a', dead: '#000', bamboo: '#5c8a45', scary: '#000' }[kind];
   const trunk = kind === 'dead' ? '#2a2420' : '#4a3426';
   const sw = wob(f, 1.2, 40, x);
   return (
@@ -498,13 +608,13 @@ export const HauntedRoomNight: React.FC<{ f?: number }> = ({ f = 0 }) => (
     <rect width={540} height={960} fill="#262235" /><rect y={606} width={540} height={354} fill="#181521" /><rect y={602} width={540} height={6} fill="#120f19" />
     <rect x={40} y={140} width={130} height={170} fill="#0e1424" stroke="#4a3a2a" strokeWidth={8} /><path d="M105 140 V310 M40 225 H170" stroke="#4a3a2a" strokeWidth={5} />
     <circle cx={130} cy={190} r={14} fill="#e9e0b8" opacity={0.85} />
-    <Mirror x={400} y={300} s={1.1} ghost f={f} /><Cobweb x={0} y={0} s={1.2} /><Cobweb x={540} y={0} s={-1.2} />
+    <Mirror x={270} y={330} s={1.3} ghost f={f} /><Cobweb x={0} y={0} s={1.2} /><Cobweb x={540} y={0} s={-1.2} />
     <KeroseneLamp x={300} y={640} s={1.2} f={f} />
     <rect x={0} y={606} width={540} height={5} fill="#000" opacity={0.2} />
   </>
 );
 export const MandirNight: React.FC<{ f?: number }> = ({ f = 0 }) => (
-  <><Sky kind="eerie" f={f} /><Tree kind="banyan" x={90} y={585} s={1} f={f} tone="#1f3a2a" /><Ground color="#1f2a24" dark="#18211c" /><Mandir x={330} y={610} s={1.15} lit f={f} /><Bush x={470} y={650} /><Fog y={615} f={f} opacity={0.22} /></>
+  <><Sky kind="eerie" f={f} /><Tree kind="banyan" x={90} y={585} s={1} f={f} tone="#1f3a2a" /><Ground color="#1f2a24" dark="#18211c" /><Mandir x={270} y={610} s={1.15} lit f={f} /><Bush x={470} y={650} /><Fog y={615} f={f} opacity={0.22} /></>
 );
 export const PukurghatNight: React.FC<{ f?: number }> = ({ f = 0 }) => (
   <><Sky kind="night" f={f} /><Tree kind="mango" x={70} y={570} s={1} f={f} /><Tree kind="palm" x={470} y={560} s={0.9} f={f} /><Ground color="#26331f" dark="#1d2818" /><Pukurghat x={270} y={620} s={1.1} f={f} /><Aleya x={110} y={520} f={f} /><Fog y={600} f={f} opacity={0.2} /></>
@@ -589,123 +699,108 @@ export const Bench: React.FC<{ x: number; y: number; w?: number; s?: number; woo
   );
 };
 
-// ---------------------------------------------------------------- NodirGhat: detailed river-village background
+// ---------------------------------------------------------------- khat (bed) for lying / sitting-up characters
 /**
- * Nodir ghat (river bank village), detailed painted style matching the redesigned main characters.
- * mood: 'day' (blue sky), 'dusk' (orange evening), 'rain' (grey monsoon sky with falling rain), 'night' (moon, stars).
- * Ground line for characters: feet between y 640 (far, small) and y 860 (near). Keep the river band (y 470-600) free.
+ * KHAT (wooden bed, side view). x = middle of the bed, y = the TOP OF THE MATTRESS (the line the person's back rests on).
+ * The headboard and the pillow are on the LEFT, the foot end on the right: this matches `pose="lie"` (head left, facing up).
+ * Draw order: <Khat/> first, then the <Person pose="lie" .../>, then <Kombol/> (blanket) on top if the legs are covered.
+ * Size: w = length at s=1. A character at s 0.8 is about 320 px long when lying flat, so w 430 leaves room.
+ * `net` adds a mosquito net (mosharir) frame behind and above; `sheet` is the bed-sheet colour.
  */
-export const NodirGhat: React.FC<{ f?: number; mood?: 'day' | 'dusk' | 'rain' | 'night' }> = ({ f = 0, mood = 'day' }) => {
-  const P = {
-    day: { s1: '#7cc4ec', s2: '#d8eef6', far: '#7fa98a', far2: '#5f8f6c', w1: '#5cc3c0', w2: '#2f8f99', g1: '#7fb34a', g2: '#5e9136', sun: '#fff6c8', cloud: '#ffffff' },
-    dusk: { s1: '#e98b4f', s2: '#ffd9a0', far: '#8a6f5c', far2: '#6b5546', w1: '#e7a670', w2: '#8a6a6a', g1: '#7d8f3e', g2: '#5c6b2c', sun: '#ffe2a0', cloud: '#ffd0b0' },
-    rain: { s1: '#5f6b74', s2: '#a3adb2', far: '#5f7a68', far2: '#4a6253', w1: '#5aa7a4', w2: '#2e6f78', g1: '#5f9440', g2: '#467530', sun: '#d9dde0', cloud: '#c3c9cd' },
-    night: { s1: '#0f1733', s2: '#2c3a63', far: '#1f2e3a', far2: '#17232d', w1: '#2a4a5c', w2: '#16303d', g1: '#22382a', g2: '#16261c', sun: '#fbf3cf', cloud: '#55607d' },
-  }[mood];
-  const sway = (k: number, a = 1.5) => Math.sin(f / 28 + k) * a;
-  const drift = (x: number, sp: number) => ((x + f * sp) % 700) - 80;
-  const palm = (x: number, y: number, s: number, k: number) => (
-    <g transform={`translate(${x},${y}) scale(${s})`}>
-      <path d={`M-4 0 Q${-8 + sway(k, 2)} -70 ${sway(k, 4)} -150 L${6 + sway(k, 4)} -150 Q${2 + sway(k, 2)} -70 6 0Z`} fill="#6b4a32" stroke={OL} strokeWidth={2.5} />
-      {[0, 1, 2, 3, 4, 5, 6].map((i) => {
-        const a = -170 + i * 52 + sway(k + i, 6);
-        return <path key={i} transform={`translate(${2 + sway(k, 4)},-150) rotate(${a})`} d="M0 0 Q30 -14 62 6 Q32 -2 0 6Z" fill={i % 2 ? '#3f7d3a' : '#4f9244'} stroke={OL} strokeWidth={2} />;
-      })}
-      <circle cx={2 + sway(k, 4)} cy={-148} r={7} fill="#4a3424" />
-    </g>
-  );
-  const tuft = (x: number, y: number, s = 1, c = '#4f8a32') => (
-    <path transform={`translate(${x},${y}) scale(${s})`} d={`M-14 0 Q-12 -18 ${-16 + sway(x, 2)} -30 Q-6 -16 -4 0 Q-2 -24 ${sway(x, 3)} -40 Q4 -22 4 0 Q8 -18 ${16 + sway(x, 2)} -28 Q12 -14 14 0Z`} fill={c} stroke={OL} strokeWidth={1.8} />
-  );
+export const Khat: React.FC<{ x: number; y: number; s?: number; w?: number; sheet?: string; wood?: string; net?: boolean; f?: number }> = ({
+  x, y, s = 1, w = 430, sheet = '#d9c7a3', wood = '#7a4a2a', net = false, f = 0,
+}) => {
+  const h = w / 2, dark = '#5a3419';
   return (
-    <>
-      <defs>
-        <linearGradient id="ngSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={P.s1} /><stop offset="1" stopColor={P.s2} /></linearGradient>
-        <linearGradient id="ngWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={P.w1} /><stop offset="1" stopColor={P.w2} /></linearGradient>
-        <linearGradient id="ngGround" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={P.g1} /><stop offset="1" stopColor={P.g2} /></linearGradient>
-        <radialGradient id="ngSun"><stop offset="0" stopColor={P.sun} stopOpacity="1" /><stop offset="1" stopColor={P.sun} stopOpacity="0" /></radialGradient>
-      </defs>
-      {/* sky, sun, clouds */}
-      <rect width={540} height={600} fill="url(#ngSky)" />
-      {mood === 'night' && Array.from({ length: 40 }).map((_, i) => <circle key={`st${i}`} cx={(i * 97) % 540} cy={(i * 53) % 380} r={i % 5 ? 1.2 : 2} fill="#fff" opacity={0.4 + 0.5 * Math.abs(Math.sin(f / 20 + i))} />)}
-      {mood !== 'rain' && <circle cx={mood === 'dusk' ? 380 : 420} cy={mood === 'dusk' ? 400 : 150} r={110} fill="url(#ngSun)" />}
-      {mood !== 'rain' && <circle cx={mood === 'dusk' ? 380 : 420} cy={mood === 'dusk' ? 400 : 150} r={30} fill={P.sun} />}
-      {[[60, 150, 1], [300, 110, 1.3], [520, 210, 0.9]].map(([x, y, s], i) => (
-        <g key={i} transform={`translate(${drift(x, 0.15 + i * 0.05)},${y}) scale(${s})`} opacity={mood === 'rain' ? 0.95 : 0.9}>
-          <path d="M-60 10 Q-62 -14 -36 -14 Q-30 -40 0 -36 Q22 -54 44 -30 Q70 -32 68 -6 Q80 12 58 16 L-52 16 Q-70 16 -60 10Z" fill={P.cloud} />
-        </g>
-      ))}
-      {/* far bank: tree line with a few huts */}
-      <path d="M0 470 L0 420 Q20 396 44 412 Q60 384 92 404 Q110 380 140 400 Q170 376 200 402 Q228 388 250 408 Q280 380 316 402 Q344 386 370 406 Q400 378 432 400 Q462 384 490 404 Q516 390 540 408 L540 470Z" fill={P.far} />
-      <path d="M0 470 L0 446 Q60 432 120 444 Q190 430 260 446 Q330 432 400 446 Q470 434 540 446 L540 470Z" fill={P.far2} />
-      {[150, 330].map((x, i) => (
-        <g key={i} transform={`translate(${x},446) scale(${0.45 - i * 0.05})`}>
-          <rect x={-30} y={-34} width={60} height={34} fill="#c9a77a" />
-          <path d="M-44 -30 L0 -62 L44 -30Z" fill="#a98a52" />
-        </g>
-      ))}
-      {palm(40, 452, 0.55, 1)}{palm(250, 448, 0.48, 2)}{palm(470, 452, 0.6, 3)}
-      {/* river with ripples, a boat drifting slowly */}
-      <rect y={466} width={540} height={140} fill="url(#ngWater)" />
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <path key={i} d={`M${((i * 97 + f * 0.6) % 600) - 60} ${486 + i * 18} q18 -5 36 0 q18 5 36 0`} stroke="#ffffff" strokeOpacity={0.45} strokeWidth={2.2} fill="none" strokeLinecap="round" />
-      ))}
-      <g transform={`translate(${170 + Math.sin(f / 90) * 30},${528 + Math.sin(f / 22) * 2}) rotate(${Math.sin(f / 22) * 1.2})`}>
-        <path d="M-80 -6 Q-90 -24 -98 -30 Q-40 4 0 4 Q40 4 98 -30 Q90 -24 80 -6 Q40 14 0 14 Q-40 14 -80 -6Z" fill="#3b2a20" stroke={OL} strokeWidth={2.5} />
-        <path d="M-70 -8 Q0 8 70 -8" stroke="#6b4a32" strokeWidth={2.5} fill="none" />
-        <path d="M-34 -6 Q-30 -40 0 -44 Q30 -40 34 -6Z" fill="#a98a52" stroke={OL} strokeWidth={2.2} />
-        <path d="M-24 -10 Q-22 -32 0 -35 M24 -10 Q22 -32 0 -35" stroke="#7d6538" strokeWidth={2} fill="none" />
-        <path d="M60 -20 L92 -110" stroke="#5a3d28" strokeWidth={3} />
-      </g>
-      <path d="M0 600 Q140 590 270 596 Q400 602 540 592 L540 612 L0 612Z" fill="#c9b07a" stroke={OL} strokeWidth={2} />
-      {/* near bank */}
-      <rect y={606} width={540} height={354} fill="url(#ngGround)" />
-      <path d="M150 960 Q200 820 250 700 Q268 650 300 610 L332 610 Q312 660 304 710 Q290 830 330 960Z" fill="#b89366" stroke={OL} strokeWidth={2} strokeOpacity={0.5} />
-      {/* thatched hut (kure ghor) on the right */}
-      <g transform="translate(430,690)">
-        <rect x={-90} y={-8} width={180} height={14} fill="#a07a50" stroke={OL} strokeWidth={2.5} />
-        <path d="M-78 -8 L-78 -96 L78 -96 L78 -8Z" fill="#d2b183" stroke={OL} strokeWidth={2.5} />
-        <path d="M-78 -40 L78 -40 M-78 -70 L78 -70" stroke="#b8956a" strokeWidth={2} />
-        <path d="M-20 -8 L-20 -70 L20 -70 L20 -8Z" fill="#5a3d28" stroke={OL} strokeWidth={2.5} />
-        <path d="M40 -70 L66 -70 L66 -44 L40 -44Z" fill="#3b2a20" stroke={OL} strokeWidth={2} />
-        <path d="M53 -70 L53 -44 M40 -57 L66 -57" stroke="#8a6a44" strokeWidth={2} />
-        <path d="M-110 -86 Q-60 -170 0 -186 Q60 -170 110 -86 Q60 -98 0 -96 Q-60 -98 -110 -86Z" fill="#c9a24e" stroke={OL} strokeWidth={2.8} />
-        {[-80, -56, -32, -8, 16, 40, 64, 88].map((x, i) => (
-          <path key={i} d={`M${x} -92 Q${x * 0.55} -140 ${x * 0.2} -176`} stroke="#a67f30" strokeWidth={2} fill="none" />
-        ))}
-        <path d="M-110 -86 Q-60 -98 0 -96 Q60 -98 110 -86" stroke="#8d6a26" strokeWidth={5} fill="none" />
-      </g>
-      {/* bamboo fence and haystack */}
-      <g>
-        {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={i} x={326 + i * 14} y={690} width={7} height={52} rx={3} fill="#c7a466" stroke={OL} strokeWidth={1.6} />)}
-        <path d="M322 704 L424 704 M322 726 L424 726" stroke="#a5843f" strokeWidth={4} />
-      </g>
-      <g transform="translate(78,700)">
-        <path d="M-56 0 Q-60 -70 0 -96 Q60 -70 56 0Z" fill="#d9b25a" stroke={OL} strokeWidth={2.5} />
-        <path d="M-40 -20 Q-30 -60 0 -80 M0 -10 Q4 -50 0 -90 M40 -20 Q30 -60 0 -80" stroke="#b48d36" strokeWidth={2} fill="none" />
-        <path d="M0 -96 L0 -116" stroke="#5a3d28" strokeWidth={4} />
-      </g>
-      {/* banana plant, front left */}
-      <g transform={`translate(30,880) rotate(${sway(5, 1)})`}>
-        <path d="M-8 0 L-6 -150 L8 -150 L10 0Z" fill="#6f9a3a" stroke={OL} strokeWidth={2.5} />
-        {[-60, -20, 25, 70].map((a, i) => (
-          <path key={i} transform={`translate(0,-150) rotate(${a + sway(i, 4)})`} d="M0 0 Q20 -50 10 -120 Q-14 -60 0 0Z" fill={i % 2 ? '#5c9a34' : '#78b545'} stroke={OL} strokeWidth={2} />
-        ))}
-      </g>
-      {/* grass tufts */}
-      {[[200, 660, 0.7], [370, 780, 1], [470, 840, 1.2], [120, 790, 1], [250, 900, 1.3], [520, 740, 0.9], [60, 650, 0.6]].map(([x, y, s], i) => (
-        <g key={i}>{tuft(x, y, s, i % 2 ? '#4f8a32' : '#3f7a2a')}</g>
-      ))}
-      {mood === 'night' && <rect width={540} height={960} fill="#0b1430" opacity={0.3} />}
-      {/* rain */}
-      {mood === 'rain' && (
-        <g stroke="#e8f0f4" strokeOpacity={0.55} strokeWidth={1.6} strokeLinecap="round">
-          {Array.from({ length: 70 }).map((_, i) => {
-            const x = (i * 53) % 560, y = ((i * 131 + f * 22) % 1000) - 40;
-            return <path key={i} d={`M${x} ${y} l-5 22`} />;
-          })}
+    <g transform={`translate(${x},${y}) scale(${s})`} stroke={OL} strokeWidth={2.4} strokeLinejoin="round">
+      {net && (
+        <g opacity={0.5} stroke="none">
+          <path d={`M${-h + 6} -250 L${h - 6} -250 L${h + 14} 6 L${-h - 14} 6 Z`} fill="#e9eef2" opacity={0.28} />
+          <path d={`M${-h + 6} -250 L${h - 6} -250`} stroke="#c9d3da" strokeWidth={4} />
         </g>
       )}
-    </>
+      {/* far legs, then frame */}
+      <rect x={-h + 14} y={30} width={16} height={74} fill={dark} />
+      <rect x={h - 30} y={30} width={16} height={74} fill={dark} />
+      {/* headboard (left) and footboard (right) */}
+      <rect x={-h - 6} y={-96} width={24} height={150} rx={8} fill={wood} />
+      <rect x={-h + 2} y={-86} width={8} height={130} rx={4} fill={dark} opacity={0.35} stroke="none" />
+      <rect x={h - 12} y={-34} width={20} height={90} rx={7} fill={wood} />
+      {/* near legs */}
+      <rect x={-h - 2} y={40} width={20} height={70} rx={4} fill={wood} />
+      <rect x={h - 16} y={40} width={20} height={70} rx={4} fill={wood} />
+      {/* bed frame (side rail) */}
+      <rect x={-h - 4} y={18} width={w + 12} height={26} rx={6} fill={wood} />
+      <path d={`M${-h + 14} 31 H${h - 6}`} stroke={dark} strokeWidth={2} opacity={0.35} fill="none" />
+      {/* mattress + sheet */}
+      <rect x={-h + 8} y={-4} width={w - 8} height={24} rx={11} fill={sheet} />
+      <path d={`M${-h + 24} 12 H${h - 16}`} stroke="#b9a37c" strokeWidth={1.6} opacity={0.6} fill="none" strokeLinecap="round" />
+      {/* pillow (head rests here) */}
+      <rect x={-h + 14} y={-22} width={86} height={26} rx={13} fill="#f3ece0" />
+      <path d={`M${-h + 30} -9 Q${-h + 56} -17 ${-h + 86} -9`} stroke="#cdbfa6" strokeWidth={1.6} fill="none" strokeLinecap="round" />
+      <g transform={`translate(0,${Math.sin(f / 40) * 0.6})`} />
+    </g>
+  );
+};
+
+/**
+ * KOMBOL (blanket) lying ON the person, drawn AFTER the person so it covers the body. Same x, y, s, w as the <Khat/>.
+ * The cloth follows the body: it is pulled up to the chest (collar and head stay free), rises over the chest, dips at the belly,
+ * lies over the hips, makes a small hump over the knees and a little tent over the feet, droops past the foot and hangs over the
+ * side of the mattress in soft folds, so the whole body looks covered. `cover` 1 = pulled up to the chest (person lying: pass
+ * `cover={lie}`), 0 = only over the legs, bunched in the lap (person sitting up). While `lie` goes 1 -> 0 the blanket slides
+ * down by itself. `hipX` = x of the person's hip relative to the bed's middle (hip at x 300 on a bed at x 270 -> 30, default).
+ * `top` = height of the cloth over the legs (default 52 for a character at s 0.8), `from` overrides the start x of the blanket.
+ */
+export const Kombol: React.FC<{ x: number; y: number; s?: number; w?: number; cover?: number; hipX?: number; from?: number; top?: number; color?: string; f?: number }> = ({
+  x, y, s = 1, w = 430, cover = 0, hipX = 30, from, top = 52, color = '#b8554a', f = 0,
+}) => {
+  const c = Math.max(0, Math.min(1, cover));
+  const e = w / 2 - 6;
+  const a = from ?? (hipX - 10) - c * 92;               // start of the cloth: at the chest when covering, at the waist when sitting
+  const L = top;
+  const hc = L + 14 + 14 * c;                           // chest height (the bunched lap when sitting up)
+  const br = Math.sin(f / 26) * 1.6 * c;                // slow breathing: the chest rises and falls a little
+  // top contour: [x, height above the mattress]; x must increase
+  const raw: [number, number][] = [
+    [a, 0], [a + 3, hc * 0.5], [a + 16, hc * 0.93 + br], [a + 40, hc + br],
+    [hipX - 15, hc + br * 0.6], [hipX + 35, hc - 3], [hipX + 74, L + 12],
+    [hipX + 102, L + 9], [hipX + 128, L - 1], [hipX + 150, L + 15], [hipX + 174, L - 14], [e - 8, 8], [e, 0],
+  ];
+  const pts: [number, number][] = [];
+  for (const q of raw) if (!pts.length || q[0] >= pts[pts.length - 1][0] + 9) pts.push(q);
+  pts[pts.length - 1] = [e, 0];
+  // smooth curve (Catmull-Rom -> cubic Bezier) through the contour points
+  const P = pts.map(([px, h]) => [px, -h] as [number, number]);
+  let top_d = `M${P[0][0]} ${P[0][1]}`;
+  for (let k = 0; k < P.length - 1; k++) {
+    const p0 = P[Math.max(0, k - 1)], p1 = P[k], p2 = P[k + 1], p3 = P[Math.min(P.length - 1, k + 2)];
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    top_d += ` C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0]} ${p2[1]}`;
+  }
+  // hem: the cloth hangs over the near side of the mattress in soft scallops
+  const hemY = 25, n = Math.max(3, Math.round((e - a) / 38)), stepX = (e - a) / n;
+  let hem = `L${e} ${hemY - 3}`;
+  for (let k = n; k > 0; k--) hem += ` Q${(a + stepX * (k - 0.5)).toFixed(1)} ${hemY + (k % 2 ? 6 : 3)} ${(a + stepX * (k - 1)).toFixed(1)} ${hemY - (k % 2 ? 1 : 3)}`;
+  const body = `${top_d} ${hem} Z`;
+  // soft fold lines running from the ridge down to the hem, a light ridge highlight and a shadow under the hem
+  const ridge = P.slice(1, -2).map(([px, py]) => [px, py] as [number, number]);
+  let hl = `M${ridge[0][0]} ${ridge[0][1] + 7}`;
+  for (let k = 1; k < ridge.length; k++) hl += ` L${ridge[k][0]} ${ridge[k][1] + 7}`;
+  const folds = [0.12, 0.3, 0.46, 0.63, 0.8].map((u) => a + (e - a) * u);
+  return (
+    <g transform={`translate(${x},${y}) scale(${s})`} stroke={OL} strokeWidth={2.4} strokeLinejoin="round">
+      <path d={body} fill={color} />
+      <g stroke="none">
+        <path d={`M${a + 4} 8 H${e}`} stroke="#000" strokeWidth={9} opacity={0.1} fill="none" />
+        <path d={hl} stroke="#fff" strokeWidth={4} opacity={0.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+      {folds.map((fx, k) => {
+        const hh = (pts.find((q) => q[0] >= fx)?.[1] ?? L) * 0.7;
+        return <path key={k} d={`M${fx} ${-hh} Q${fx + (k % 2 ? 9 : -9)} ${-hh * 0.4} ${fx + (k % 2 ? 4 : -4)} ${hemY - 2}`} stroke="#fff" strokeWidth={2} opacity={0.2} fill="none" strokeLinecap="round" />;
+      })}
+      {folds.map((fx, k) => <path key={'d' + k} d={`M${fx + 7} ${-L * 0.4} Q${fx + 12} ${-L * 0.1} ${fx + 9} ${hemY - 2}`} stroke="#6b2a22" strokeWidth={2} opacity={0.22} fill="none" strokeLinecap="round" />)}
+      {c > 0.05 && <path d={`M${a + 3} ${-hc * 0.45} Q${a + 20} ${-hc * 0.35} ${a + 40} ${-hc * 0.5}`} stroke="#6b2a22" strokeWidth={2.2} opacity={0.3 * c} fill="none" strokeLinecap="round" />}
+    </g>
   );
 };

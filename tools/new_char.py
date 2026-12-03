@@ -137,7 +137,7 @@ def main():
     svg = open(os.path.join(CHAR_DIR, a.src + '.svg'), encoding='utf-8').read()
     svg = recolor(svg, rules)
     # rename ids: "<src>-front-..." -> "<new>-front-..."
-    svg = re.sub(r'id="%s-(front|side|back3|back)' % re.escape(a.src), r'id="%s-\1' % a.name, svg)
+    svg = re.sub(r'id="%s-(front|side|back)' % re.escape(a.src), r'id="%s-\1' % a.name, svg)
     title = a.title or a.name.replace('-', ' ')
     svg = re.sub(r'<title>.*?</title>', '<title>%s</title>' % title.replace('&', '&amp;'), svg, count=1, flags=re.S)
     open(dst, 'w', encoding='utf-8').write(svg)

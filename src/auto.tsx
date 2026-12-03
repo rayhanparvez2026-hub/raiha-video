@@ -2,22 +2,26 @@
 import React from 'react';
 import { Stage } from './chrome';
 import { Person } from './figures';
-import * as V from './village';
 import * as P from './props';
 import { Darkness, LightningFlash, Vignette } from './fx';
 import * as K from './kit';
 import story from './story.json';
 
-const { mouthOpen, useT, atShot, walkAcross } = K;
+const { mouthOpen, useT, walkAcross } = K;
+const SHOTS = { wide: { s: 0.72, feet: 700 }, medium: { s: 0.95, feet: 692 }, close: { s: 2.3, feet: 1190 } } as const;
+const atShot = (shot: keyof typeof SHOTS, x: number, dy = 0) => {
+  const { s, feet } = SHOTS[shot];
+  return { x, y: feet + dy - 213.5 * s, s };
+};
 
 type Mood = 'day' | 'dusk' | 'rain' | 'night';
 const BG: Record<string, (f: number, mood: Mood) => React.ReactNode> = {
-  road: (f, m) => <V.GramerRasta f={f} mood={m} />,
-  pond: (f, m) => <V.PukurGhat f={f} mood={m} />,
-  trees: (f, m) => <V.Gachpala f={f} mood={m} />,
-  canal: (f, m) => <V.KhalPaar f={f} mood={m} />,
-  ruin: (f, m) => <V.BhangaBari f={f} mood={m} glow />,
-  river: (f, m) => <P.NodirGhat f={f} mood={m} />,
+  road: (f, m) => <P.VillageRoad f={f} dusk={m !== 'day'} />,
+  pond: (f) => <P.PukurghatNight f={f} />,
+  trees: (f) => <P.BanshBaganNight f={f} />,
+  canal: (f) => <P.DhanKhetNight f={f} />,
+  ruin: (f) => <P.MandirNight f={f} />,
+  river: (f) => <P.PukurghatNight f={f} />,
   village_night: (f) => <P.VillageNight f={f} />,
   graveyard: (f) => <P.KoborsthanNight f={f} />,
   haunted_room: (f) => <P.HauntedRoomNight f={f} />,
@@ -26,7 +30,9 @@ const BG: Record<string, (f: number, mood: Mood) => React.ReactNode> = {
 const POS: Record<string, number> = { left: 140, center: 270, right: 400 };
 const BASE: Record<string, string> = {
   rahim: 'man-kurta', rahima: 'woman-saree', boy: 'boy-cap', girl: 'girl-purple', old_man: 'old-man',
-  bearded_man: 'bearded-man', petni: 'petni', bhut: 'bhut', brahmadaitya: 'brahmadaitya',
+  bearded_man: 'bearded-man', petni: 'petni', bhut: 'bhoyonkor-bhut', brahmadaitya: 'brahmadaitya',
+  buri: 'buri', lomba_dari_buro: 'lomba-dari-buro', sele: 'sele-25',
+  bhoyonkor_bhut: 'bhoyonkor-bhut', bhoyonkor_chele_bhut: 'bhoyonkor-chele-bhut',
 };
 
 type Actor = { who: string; pos?: string; x?: number; view?: string; flip?: boolean; expr?: string; walk?: [number, number]; fly?: boolean };
@@ -52,7 +58,7 @@ export const AutoScene: React.FC<{ i: number; t0: number; dur: number }> = ({ i,
       {bg}
       {sc.cast.map((a, k) => {
         const rp = roleProps(a.who);
-        const ghost = ['petni', 'bhut', 'brahmadaitya'].includes(rp.char);
+        const ghost = ['petni', 'bhoyonkor-bhut', 'bhoyonkor-chele-bhut', 'brahmadaitya'].includes(rp.char);
         const n = sc.cast.length;
         const pos = a.pos || (n === 1 ? 'center' : n === 2 ? (k === 0 ? 'left' : 'right') : ['left', 'center', 'right'][k % 3]);
         const x = a.x ?? POS[pos] ?? 270;

@@ -36,16 +36,23 @@ export const Layer: React.FC<{ depth?: number; children: React.ReactNode }> = ({
 // 540x960 design space scaled to 1080x1920, with slow push-in, optional sideways camera pan, fade-in
 // `pan=[from,to]`: camera x offset in design px over the scene (positive = camera moves right, the world slides left).
 // The stage zooms in just enough that a pan never shows an empty edge. Keep |pan| <= 40.
-export const Stage: React.FC<{ dur: number; push?: number; pan?: [number, number]; children: React.ReactNode; bg?: string }> = ({ dur, push = 0.05, pan, children, bg }) => {
+export const Stage: React.FC<{ dur: number; push?: number; pan?: [number, number]; children: React.ReactNode; bg?: string; shake?: [number, number, number?] }> = ({ dur, push = 0.05, pan, children, bg, shake }) => {
   const f = useCurrentFrame();
   const u = Math.min(1, f / Math.max(1, dur));
   const px = pan ? pan[0] + (pan[1] - pan[0]) * u : 0;
   const margin = pan ? Math.max(Math.abs(pan[0]), Math.abs(pan[1])) : 0;
-  const sc = (1 + push * u) * (1 + (2 * margin) / 540);
+  // shake=[fromFrame, toFrame, amp?]: gentle trembling of the whole picture (a ghost is near). Frames are local to the scene,
+  // amp in design px (default 1.4 = barely noticeable, 3 = strong). It eases in and out over 8 frames and never jumps.
+  const shAmp = shake ? (shake[2] ?? 1.4) : 0;
+  const shR = shake ? Math.max(1, Math.min(8, (shake[1] - shake[0]) / 2)) : 1;
+  const shEase = shake ? interpolate(f, [shake[0], shake[0] + shR, shake[1] - shR, shake[1]], [0, 1, 1, 0], clamp) : 0;
+  const shX = shAmp * shEase * (Math.sin(f * 1.9) + 0.5 * Math.sin(f * 3.7 + 1)) * 2;
+  const shY = shAmp * shEase * 0.7 * Math.sin(f * 2.3 + 2) * 2;
+  const sc = (1 + push * u) * (1 + (2 * margin) / 540) * (shake ? 1 + (6 * shAmp) / 540 : 1);
   const op = interpolate(f, [0, 4], [0.55, 1], clamp);
   return (
     <AbsoluteFill style={{ background: bg ?? C.beige, opacity: op }}>
-      <div style={{ position: 'absolute', inset: 0, transform: `scale(${sc})`, transformOrigin: '50% 58%' }}>
+      <div style={{ position: 'absolute', inset: 0, transform: `translate(${shX.toFixed(2)}px,${shY.toFixed(2)}px) scale(${sc})`, transformOrigin: '50% 58%' }}>
         <div style={{ width: 540, height: 960, transform: 'scale(2)', transformOrigin: '0 0', position: 'relative', overflow: 'hidden' }}>
           <svg width={540} height={960} viewBox="0 0 540 960" style={{ position: 'absolute', left: 0, top: 0 }}>
             <CamCtx.Provider value={px}><g transform={`translate(${(-px).toFixed(2)},0)`}>{children}</g></CamCtx.Provider>
@@ -82,7 +89,9 @@ const Caption: React.FC<{ cap: Cap; len: number }> = ({ cap, len }) => {
 export const Overlay: React.FC = () => {
   const f = useCurrentFrame();
   const t = f / FPS;
-  void SCENE_TAGS; void t; // scene tags are kept only as notes for the storyboard, never drawn
+  const tag = SCENE_TAGS.find((x) => t >= x.s + 0.15 && t < x.e);
+  const ts = tag ? tag.s : 0;
+  const tsp = spring({ frame: f - T(ts + 0.2), fps: FPS, config: SPRING });
   return (
     <AbsoluteFill>
       <div style={{ position: 'absolute', inset: 0 }}>
@@ -90,7 +99,11 @@ export const Overlay: React.FC = () => {
           {PAGE_NAME !== '' && (
             <div style={{ position: 'absolute', left: '50%', top: 26, transform: 'translateX(-50%)', padding: '6px 26px', borderRadius: 24, background: '#f1e8d8d9', fontFamily: 'NSB', fontWeight: 800, fontSize: 17, color: C.ink, whiteSpace: 'nowrap' }}>— {PAGE_NAME} —</div>
           )}
-          {/* top scene label removed on the user's request: no text at the top of the video */}
+          {tag && (
+            <div style={{ position: 'absolute', left: '50%', top: 68, transform: `translateX(-50%) scale(${0.85 + 0.15 * Math.min(1, tsp)})`, opacity: Math.min(1, tsp), padding: '7px 24px 8px', borderRadius: 30, background: '#F6EFE8', border: `3px solid ${C.red}`, boxShadow: '0 4px 12px #0003', fontFamily: 'Hind', fontWeight: 700, fontSize: 27, lineHeight: 1.25, color: C.ink, whiteSpace: 'nowrap' }}>
+              <i style={{ display: 'inline-block', width: 13, height: 13, borderRadius: '50%', background: C.red, marginRight: 11, verticalAlign: 'middle' }} />{tag.tag}
+            </div>
+          )}
           {CAPS.map((c, i) => {
             const len = T(c.e + 0.18) - T(c.s);
             return (
