@@ -10,6 +10,7 @@ Env: GEMINI_API_KEY (required), GEMINI_MODELS (optional, comma list, default gem
 Exit code 0 = src/scenes.tsx and src/data.ts are ready. Non-zero = caller should fall back to auto scenes.
 """
 import json, os, re, subprocess, sys, time, urllib.request, urllib.error
+START = time.time()
 
 srt, mp3 = sys.argv[1], sys.argv[2]
 INS = open(sys.argv[3], encoding='utf-8').read().strip()[:8000] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else ''
@@ -27,7 +28,8 @@ def read(p):
 
 def gemini(prompt, model):
     url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={KEY}'
-    body = json.dumps({'contents': [{'role': 'user', 'parts': [{'text': prompt}]}],
+    parts_in = prompt if isinstance(prompt, list) else [{'text': prompt}]
+    body = json.dumps({'contents': [{'role': 'user', 'parts': parts_in}],
                        'generationConfig': {'temperature': 0.6, 'maxOutputTokens': 60000}}).encode()
     last = None
     for attempt in range(5):
@@ -107,6 +109,9 @@ PROJECT INSTRUCTIONS FROM THE USER (follow these for this video; they win over t
 
 TOTAL (seconds) = {total}
 
+=== STORYBOARD TO FOLLOW (scene order, places, shots, actions; adjust times to the SRT if needed) ===
+{BOARD if BOARD else '(none: plan the scenes yourself)'}
+
 === CAPS (already generated from the SRT, do not change) ===
 {caps_ts}
 
@@ -149,6 +154,34 @@ def check():
     rc, out = sh('npx tsc --noEmit 2>&1 | head -40')
     return ('error TS' not in out), out
 
+# ---------- stage 1: storyboard ----------
+def storyboard():
+    p = f"""You are the director of a Bangla animated story video. Read the SRT and plan the scenes BEFORE any code is written.
+
+=== WHAT THE VIDEO LIBRARY CAN SHOW (from the skill) ===
+{read('skill/scenery-fx.md')}
+{read('skill/characters.md')[:9000]}
+
+PROJECT INSTRUCTIONS FROM THE USER (follow them):
+{INS if INS else '(none)'}
+
+TOTAL (seconds) = {total}
+=== SRT ===
+{srt_text}
+
+Plan 8 to 16 scenes that are contiguous from 0 to TOTAL, cut inside the voice pauses. Vary the camera/composition (wide, medium, close; characters facing each other, seen from behind, walking across, etc.) and the place; show what the narration says, not just people standing. Rahim (man-kurta) is the young husband and Rahima (woman-saree) is always his young wife (never a mother, never a ghost).
+Answer with ONLY a JSON array, no fences: [{{"s":0,"e":4.2,"place":"...","mood":"day|dusk|night|rain","who":["role names"],"shot":"wide|medium|close","action":"what happens, what the viewer sees","fx":["..."]}}]"""
+    try:
+        t = ask(p)
+        t = re.sub(r'^```[a-z]*\n|\n```$', '', t.strip())
+        m = re.search(r'\[.*\]', t, re.S)
+        return json.dumps(json.loads(m.group(0)), ensure_ascii=False, indent=1) if m else ''
+    except Exception as e:
+        print('storyboard skipped', str(e)[:150]); return ''
+
+BOARD = storyboard()
+print('storyboard', 'ok' if BOARD else 'none', flush=True)
+
 # ---------- loop ----------
 txt = ask(build_prompt())
 tsx, speak, tags, sfx = parse(txt)
@@ -169,4 +202,57 @@ for rnd in range(5):
 
 if not ok:
     print('author failed'); sys.exit(4)
+
+# ---------- stage 3: look at the result and fix it ----------
+import base64, glob
+def stills():
+    src = read('src/scenes.tsx')
+    blk = src[src.rfind('export const SCENES'):]
+    times = [(float(a), float(b)) for a, b in re.findall(r'\{\s*s:\s*([\d.]+)\s*,\s*e:\s*([\d.]+)', blk)]
+    if not times: return []
+    if len(times) > 12:
+        step = len(times) / 12.0; times = [times[int(i * step)] for i in range(12)]
+    out = []
+    for i, (a, b) in enumerate(times):
+        f = int(round((a + (b - a) * 0.55) * 30)); path = f'out/rev_{i:02d}.jpg'
+        be = f' --browser-executable="{open(".browser-path").read().strip()}"' if os.path.exists('.browser-path') else ''
+        rc, o = sh(f'npx remotion still StoryVideo {path} --frame={f} --scale=0.4 --image-format=jpeg --jpeg-quality=70 --timeout=120000{be} 2>&1 | tail -2')
+        if os.path.exists(path): out.append((i, a, b, path))
+    return out
+
+def review_round(n):
+    global tsx, speak, tags, sfx
+    if time.time() - START > 2400: print('review skipped: time'); return False
+    try:
+        shots = stills()
+        if len(shots) < 2: print('review: no stills'); return False
+        parts = [{'text': 'You are the quality checker of a Bangla animated story video. Below are frames, one per scene, in order. For each, the narration of that moment is in the SRT. Check: (1) the characters shown match the story (Rahim, Rahima...) and nobody is missing or cut off at the edge, (2) characters do not overlap each other or stand on top of the caption box (bottom 25 percent of the frame is for captions), (3) the place matches the story, (4) the frame is not empty or broken, (5) variety between scenes. Be strict but practical. Answer ONLY JSON: {"scenes":[{"i":0,"ok":true,"problem":"","fix":""}]} where i is the frame number below and fix is a concrete change to the scene code.\n\nSRT:\n' + srt_text[:5000]}]
+        for (i, a, b, path) in shots:
+            parts.append({'text': f'Frame {i} (scene {a:.1f}s to {b:.1f}s):'})
+            parts.append({'inlineData': {'mimeType': 'image/jpeg', 'data': base64.b64encode(open(path, 'rb').read()).decode()}})
+        t = ask(parts)
+        t = re.sub(r'^```[a-z]*\n|\n```$', '', t.strip()); m = re.search(r'\{.*\}', t, re.S)
+        bad = [x for x in json.loads(m.group(0)).get('scenes', []) if not x.get('ok', True)]
+        print('review round', n, 'problems:', len(bad), flush=True)
+        if not bad: return False
+        notes = '\n'.join(f"- frame {x.get('i')}: {x.get('problem','')} -> {x.get('fix','')}" for x in bad)
+        old = (tsx, speak, tags, sfx)
+        fix = (f"\nA reviewer looked at the rendered frames of your scenes and found problems. Fix them in the full file and answer again with all four blocks. Keep what is fine.\n"
+               f"=== PROBLEMS ===\n{notes}\n=== YOUR CURRENT scenes.tsx ===\n{tsx}\n")
+        txt = ask(build_prompt(fix)); tsx, speak, tags, sfx = parse(txt)
+        for k in range(3):
+            if 'export const SCENES' not in tsx: break
+            open('src/scenes.tsx', 'w', encoding='utf-8').write(tsx + '\n'); write_data(speak, tags, sfx)
+            good, errs = check()
+            if good: return True
+            txt = ask(build_prompt(f"\nYour scenes.tsx fails the TypeScript check. Fix ALL errors, answer with all four blocks.\n=== ERRORS ===\n{errs}\n=== YOUR scenes.tsx ===\n{tsx}\n"))
+            tsx, speak, tags, sfx = parse(txt)
+        tsx, speak, tags, sfx = old                       # could not fix: keep the version that built
+        open('src/scenes.tsx', 'w', encoding='utf-8').write(tsx + '\n'); write_data(speak, tags, sfx)
+        return False
+    except Exception as e:
+        print('review skipped', str(e)[:200]); return False
+
+for n in range(2):
+    if not review_round(n): break
 print('author ok')

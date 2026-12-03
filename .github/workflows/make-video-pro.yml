@@ -45,6 +45,7 @@ jobs:
           python3 tools/check_audio.py --voice || bash tools/clean_voice.sh || true
           python3 tools/make_rms.py public/voice.mp3 src/rms.json
       - name: Author scenes with AI (falls back to simple auto scenes)
+        timeout-minutes: 60
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
