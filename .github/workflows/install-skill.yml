@@ -1,0 +1,38 @@
+name: install-skill
+run-name: install-skill ${{ inputs.job_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "id (file is jobs/<id>/skill.skill)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install the skill
+        env:
+          JOB: ${{ inputs.job_id }}
+        run: |
+          test -f "jobs/$JOB/skill.skill"
+          cp "jobs/$JOB/skill.skill" /tmp/skill.skill
+          git rm -rq "jobs/$JOB"
+          python3 tools/install_skill.py /tmp/skill.skill
+      - name: Check that it still builds
+        run: |
+          npm install --no-audit --no-fund
+          npx tsc --noEmit
+      - name: Save
+        run: |
+          git config user.name "raiha-bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "install skill (${{ inputs.job_id }})" || echo "nothing changed"
+          git push origin HEAD:main
