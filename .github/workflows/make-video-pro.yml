@@ -59,9 +59,19 @@ jobs:
             python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
           fi
           npx tsc --noEmit
-      - name: Render
+      - name: Render (if the AI scenes fail, rebuild with simple auto scenes and render again)
+        timeout-minutes: 90
         run: |
-          npx remotion render StoryVideo out/video.mp4 --codec=h264 --x264-preset=veryfast --concurrency=4 --image-format=jpeg --jpeg-quality=90 --timeout=180000
+          R="npx remotion render StoryVideo out/video.mp4 --codec=h264 --x264-preset=veryfast --concurrency=4 --image-format=jpeg --jpeg-quality=90 --timeout=180000"
+          if $R; then echo "render ok (AI scenes)"; else
+            echo "AI scenes failed to render, using simple auto scenes"
+            rm -f out/video.mp4
+            git checkout -- src/scenes.tsx src/data.ts 2>/dev/null || true
+            python3 tools/fallback_plan.py out/voice.srt out/plan.json
+            python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
+            npx tsc --noEmit
+            $R
+          fi
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
