@@ -32,13 +32,14 @@ jobs:
           mkdir -p out
           cp "jobs/$JOB/voice.mp3" public/voice.mp3
           cp "jobs/$JOB/voice.srt" out/voice.srt
+          if [ -f "jobs/$JOB/instructions.txt" ]; then cp "jobs/$JOB/instructions.txt" out/instructions.txt; fi
           python3 tools/check_audio.py --voice || bash tools/clean_voice.sh || true
           python3 tools/make_rms.py public/voice.mp3 src/rms.json
       - name: Author scenes with AI (falls back to simple auto scenes)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if python3 tools/author.py out/voice.srt public/voice.mp3; then
+          if python3 tools/author.py out/voice.srt public/voice.mp3 out/instructions.txt; then
             bash tools/finish_pro.sh; echo "mode=pro"
           else
             echo "AI authoring failed, using simple auto scenes"

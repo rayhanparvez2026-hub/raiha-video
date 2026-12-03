@@ -12,6 +12,7 @@ Exit code 0 = src/scenes.tsx and src/data.ts are ready. Non-zero = caller should
 import json, os, re, subprocess, sys, time, urllib.request, urllib.error
 
 srt, mp3 = sys.argv[1], sys.argv[2]
+INS = open(sys.argv[3], encoding='utf-8').read().strip()[:8000] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else ''
 KEY = os.environ.get('GEMINI_API_KEY', '')
 MODELS = [m.strip() for m in os.environ.get('GEMINI_MODELS', 'gemini-2.5-pro,gemini-2.5-flash').split(',') if m.strip()]
 if not KEY:
@@ -100,6 +101,9 @@ def build_prompt(extra=''):
 {sample}
 
 {RULES}
+
+PROJECT INSTRUCTIONS FROM THE USER (follow these for this video; they win over the style defaults in the skill, but never break the HARD RULES above):
+{INS if INS else '(none)'}
 
 TOTAL (seconds) = {total}
 
