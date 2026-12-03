@@ -1,0 +1,25 @@
+{
+  "name": "story-video",
+  "version": "1.0.0",
+  "description": "Remotion template for vertical Bangla story videos",
+  "main": "index.js",
+  "scripts": {
+    "doctor": "bash tools/doctor.sh",
+    "check": "tsc --noEmit && python3 tools/check_assets.py",
+    "render": "remotion render StoryVideo out/video.mp4 --codec=h264",
+    "render:draft": "bash tools/render.sh draft",
+    "render:final": "bash tools/render.sh final"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@types/react": "19.3.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547",
+    "typescript": "7.0.2"
+  },
+  "private": true
+}
