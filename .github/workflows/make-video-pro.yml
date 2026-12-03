@@ -45,19 +45,16 @@ jobs:
           if [ -f "jobs/$JOB/instructions.txt" ]; then cp "jobs/$JOB/instructions.txt" out/instructions.txt; fi
           python3 tools/check_audio.py --voice || bash tools/clean_voice.sh || true
           python3 tools/make_rms.py public/voice.mp3 src/rms.json
-      - name: Author scenes with AI (falls back to simple auto scenes)
-        timeout-minutes: 60
+      - name: Plan the scenes with AI (a safe plan, falls back to simple scenes)
+        timeout-minutes: 30
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if python3 tools/author.py out/voice.srt public/voice.mp3 out/instructions.txt; then
-            bash tools/finish_pro.sh; echo "mode=pro"
-          else
-            echo "AI authoring failed, using simple auto scenes"
-            git checkout -- src/scenes.tsx src/data.ts 2>/dev/null || true
+          if python3 tools/plan_ai.py out/voice.srt out/instructions.txt out/plan.json; then echo "mode=ai plan"; else
+            echo "AI planner unavailable, using simple scenes"
             python3 tools/fallback_plan.py out/voice.srt out/plan.json
-            python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
           fi
+          python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
           npx tsc --noEmit
       - name: Render (if the AI scenes fail, rebuild with simple auto scenes and render again)
         timeout-minutes: 90
