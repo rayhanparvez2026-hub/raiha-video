@@ -1,0 +1,67 @@
+name: make-video-pro
+run-name: make-video ${{ inputs.job_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "unique job id (files are in jobs/<id>/voice.mp3 and voice.srt)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Install
+        run: |
+          sudo apt-get update -y -q && sudo apt-get install -y -q ffmpeg
+          pip install numpy
+          npm install --no-audit --no-fund
+          node gen-sfx.mjs
+      - name: Inputs
+        env:
+          JOB: ${{ inputs.job_id }}
+        run: |
+          test -f "jobs/$JOB/voice.mp3" && test -f "jobs/$JOB/voice.srt"
+          mkdir -p out
+          cp "jobs/$JOB/voice.mp3" public/voice.mp3
+          cp "jobs/$JOB/voice.srt" out/voice.srt
+          python3 tools/check_audio.py --voice || bash tools/clean_voice.sh || true
+          python3 tools/make_rms.py public/voice.mp3 src/rms.json
+      - name: Author scenes with AI (falls back to simple auto scenes)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if python3 tools/author.py out/voice.srt public/voice.mp3; then
+            bash tools/finish_pro.sh; echo "mode=pro"
+          else
+            echo "AI authoring failed, using simple auto scenes"
+            git checkout -- src/scenes.tsx src/data.ts 2>/dev/null || true
+            python3 tools/fallback_plan.py out/voice.srt out/plan.json
+            python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
+          fi
+          npx tsc --noEmit
+      - name: Render
+        run: |
+          npx remotion render StoryVideo out/video.mp4 --codec=h264 --x264-preset=veryfast --concurrency=4 --image-format=jpeg --jpeg-quality=90 --timeout=180000
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOB: ${{ inputs.job_id }}
+        run: |
+          ffprobe -v error -show_entries stream=width,height,r_frame_rate,codec_name -of csv=p=0 out/video.mp4
+          gh release create "video-$JOB" out/video.mp4 --title "video $JOB" --notes "pro video"
+      - name: Remove the uploaded voice and subtitles from the repo
+        if: always()
+        env:
+          JOB: ${{ inputs.job_id }}
+        run: |
+          git config user.name "raiha-bot"; git config user.email "bot@users.noreply.github.com"
+          git fetch origin main -q && git checkout -q -B cleanup origin/main
+          if [ -d "jobs/$JOB" ]; then git rm -rq "jobs/$JOB" && git commit -qm "remove job $JOB" && git push -q origin HEAD:main || true; fi
