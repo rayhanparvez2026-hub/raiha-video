@@ -109,6 +109,8 @@ HARD RULES (the user's own):
 - Every scene must exist for the whole timeline: scenes are contiguous, the first starts at 0, the last ends at TOTAL.
 - Only use components, props and helpers that exist in the API documented below or in the sample file. Do not import anything else.
 - Keep the code compact. One scene component per scene is fine; share helpers where it saves lines.
+- EVERY scene must show, with characters acting, exactly what its own narration lines say (who does what, where). The picture must match the words: if the line says he took him on a motorcycle, show the motorcycle ride; if it says he looked in the mirror, show the mirror.
+- NEVER fill a scene with abstract infographics or generic icons (result card, loudspeaker, number grid, question mark, big symbol) unless the narration literally talks about that object. Use the place, the people and their action instead. Use the SAME character for the same person in every scene.
 - Sound effects only for things the viewer SEES (door, thunder...). No tick, pop, whoosh, hiss. SFX may be an empty list.
 """
 
@@ -230,7 +232,7 @@ TOTAL (seconds) = {total}
 === SRT ===
 {srt_text}
 
-Plan 8 to 16 scenes that are contiguous from 0 to TOTAL, cut inside the voice pauses. Vary the camera/composition (wide, medium, close; characters facing each other, seen from behind, walking across, etc.) and the place; show what the narration says, not just people standing. Rahim (man-kurta) is the young husband and Rahima (woman-saree) is always his young wife (never a mother, never a ghost).
+Plan 8 to 16 scenes that are contiguous from 0 to TOTAL, cut inside the voice pauses. Vary the camera/composition (wide, medium, close; characters facing each other, seen from behind, walking across, etc.) and the place; show what the narration says, not just people standing. Never use abstract infographic scenes (result card, megaphone, number grid, icons) unless the words name that object; always show the people doing what the lines say. Rahim (man-kurta) is the young husband and Rahima (woman-saree) is always his young wife (never a mother, never a ghost).
 Answer with ONLY a JSON array, no fences: [{{"s":0,"e":4.2,"place":"...","mood":"day|dusk|night|rain","who":["role names"],"shot":"wide|medium|close","action":"what happens, what the viewer sees","fx":["..."]}}]"""
     try:
         t = ask(p)
