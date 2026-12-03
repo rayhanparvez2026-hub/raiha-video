@@ -163,7 +163,20 @@ def parse(txt):
         except Exception: return default
     return tsx, js(speak, {}), js(tags, []), js(sfx, [])
 
+def clean_sfx(sfx):
+    """Keep only sound effects whose wav exists in public/sfx (a missing file stops the render)."""
+    have = {f[:-4] for f in os.listdir('public/sfx') if f.endswith('.wav')} if os.path.isdir('public/sfx') else set()
+    out = []
+    for e in (sfx if isinstance(sfx, list) else []):
+        try:
+            n = str(e[0]).replace('.wav', '').split('/')[-1]
+            if n in have: out.append([n, float(e[1]), float(e[2]) if len(e) > 2 else 0.5])
+            else: print('dropped unknown sfx', e, flush=True)
+        except Exception: pass
+    return out
+
 def write_data(speak, tags, sfx):
+    sfx = clean_sfx(sfx)
     head = ("import rms from './rms.json';\nimport vis from './vis.json';\n"
             "export const RMS: number[] = rms as number[];\n"
             "export const VIS: { v: string; o: string } = vis as { v: string; o: string };\n"
@@ -176,9 +189,26 @@ def write_data(speak, tags, sfx):
             f"export const SFX: [string, number, number][] = {json.dumps(sfx, ensure_ascii=False)};\n")
     open('src/data.ts', 'w', encoding='utf-8').write(head + body)
 
+def missing_assets():
+    """Asset files the generated code points at that do not exist (they would stop the render)."""
+    miss = []
+    for f in ('src/scenes.tsx', 'src/data.ts'):
+        if not os.path.exists(f): continue
+        t = open(f, encoding='utf-8').read()
+        for m in re.finditer(r"""staticFile\(\s*['"`]([^'"`$]+)['"`]|['"`]((?:public/)?sfx/[A-Za-z0-9_.-]+\.wav)['"`]""", t):
+            a = (m.group(1) or m.group(2)).replace('public/', '', 1)
+            if not os.path.exists('public/' + a): miss.append(a)
+    return sorted(set(miss))
+
 def check():
     rc, out = sh('npx tsc --noEmit 2>&1 | head -40')
-    return ('error TS' not in out), out
+    ok = 'error TS' not in out
+    mi = missing_assets()
+    if mi:
+        have = sorted(f for f in os.listdir('public/sfx') if f.endswith('.wav')) if os.path.isdir('public/sfx') else []
+        out += '\nerror TS0000: missing asset files (render would fail): ' + ', '.join(mi) + '. Only these sound files exist in public/sfx: ' + ', '.join(have) + '. Remove or replace the missing ones.\n'
+        ok = False
+    return ok, out
 
 # ---------- stage 1: storyboard ----------
 def storyboard():

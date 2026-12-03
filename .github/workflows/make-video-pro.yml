@@ -33,6 +33,7 @@ jobs:
           pip install numpy
           npm install --no-audit --no-fund
           node gen-sfx.mjs
+          node tools/new_sfx.mjs cricket howl hoot creak footstep heartbeat whisper bell thunder stinger knock wind drip chain || true
       - name: Inputs
         env:
           JOB: ${{ inputs.job_id }}
