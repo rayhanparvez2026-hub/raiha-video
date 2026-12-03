@@ -64,7 +64,9 @@ def gemini(prompt, model):
             parts = d['candidates'][0]['content']['parts']
             return ''.join(p.get('text', '') for p in parts)
         except urllib.error.HTTPError as e:
-            last = f'{e.code} {e.read()[:200]!r}'
+            raw = e.read()
+            last = f'{e.code} {raw[:200]!r}'
+            if e.code == 429 and b'limit: 0' in raw: raise RuntimeError(last)  # no free quota for this model: try the next one
             if e.code in (429, 500, 503): time.sleep(20 * (attempt + 1)); continue
             raise RuntimeError(last)
         except Exception as e:  # timeouts etc.
