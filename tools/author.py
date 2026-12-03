@@ -34,7 +34,9 @@ def discover_models():
         stable = 0 if 'preview' in n else 1
         ranked.append(((tier, stable, ver), n))
     ranked.sort(reverse=True)
-    names = [n for _, n in ranked][:6]
+    names = []
+    for t, cap in ((3, 3), (2, 4), (1, 2)):  # a few from each tier so a pro quota problem still leaves flash models
+        names += [n for (tt, _, _), n in ranked if tt == t][:cap]
     print('models found:', names, flush=True)
     return names
 
@@ -67,7 +69,8 @@ def gemini(prompt, model):
             raw = e.read()
             last = f'{e.code} {raw[:200]!r}'
             if e.code == 429 and b'limit: 0' in raw: raise RuntimeError(last)  # no free quota for this model: try the next one
-            if e.code in (429, 500, 503): time.sleep(20 * (attempt + 1)); continue
+            if e.code in (429, 500, 503) and attempt < 1: time.sleep(25); continue
+            if e.code in (429, 500, 503): raise RuntimeError(last)
             raise RuntimeError(last)
         except Exception as e:  # timeouts etc.
             last = str(e); time.sleep(10)
@@ -75,12 +78,14 @@ def gemini(prompt, model):
 
 def ask(prompt):
     err = None
-    for m in MODELS:
-        try:
-            print('model', m, flush=True)
-            return gemini(prompt, m)
-        except Exception as e:
-            err = e; print('model failed', m, str(e)[:200], flush=True)
+    for rnd in range(3):  # a per-minute quota clears, so wait and go round the models again
+        for m in MODELS:
+            try:
+                print('model', m, flush=True)
+                return gemini(prompt, m)
+            except Exception as e:
+                err = e; print('model failed', m, str(e)[:200], flush=True)
+        if rnd < 2: print('all models busy, waiting 70 s', flush=True); time.sleep(70)
     raise RuntimeError(err)
 
 # ---------- inputs ----------
