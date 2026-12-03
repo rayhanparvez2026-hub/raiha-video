@@ -619,6 +619,9 @@ export const Char: React.FC<CharP> = (p) => {
     if (tu >= 0.5) view = 'front';
   }
   let svg = data.views[view] as string;
+  // a character made from the user's own picture: the picture is drawn as is, blink/mouth overlays come from `svg`
+  const img = data.imgs ? (data.imgs[view] ?? data.imgs.front) : undefined;
+  const sideways = ((p.view as string) === 'side' || (p.view as string) === 'back3') && !(data.imgs && data.imgs[p.view as string]);
 
   // natural, automatic blinking (the old `blink={blinkAt(f)}` boolean is ignored on purpose)
   const bl = p.blink === 'off' || p.expr === 'happy' || p.expr === 'surprised' ? { closed: false, squash: 1 } : blinkState(f, hash(char) + Math.round(x));
@@ -801,6 +804,8 @@ export const Char: React.FC<CharP> = (p) => {
     );
   }
 
+  const imgWalk = { sw: walking ? Math.sin((f / FPS) * 2 * Math.PI * (p.walkSpeed ?? (runAmt > 0 ? 2.3 : 1.1))) : 0, amt: walkAmt * RM };
+  if (img && walking) hop = Math.abs(imgWalk.sw) * (img.parts ? 3 : 4) * walkAmt;
   const k = K * s * data.scale; // each SVG carries its own design scale (child / adult heights)
   // Where the feet touch the ground. Standing/walking/flying characters keep their feet on the same
   // ground line as before the resize (unshrunk size); seated characters stay hip-anchored so benches still fit.
@@ -815,8 +820,38 @@ export const Char: React.FC<CharP> = (p) => {
         <ellipse cx={x} cy={gy} rx={46 * k * (1 - Math.min(0.5, lift / 400))} ry={9 * k} fill="#000" opacity={0.22 * (1 - Math.min(0.8, lift / 260))} />
       )}
       <g transform={`translate(${(x + fearK * 1.5 * (Math.sin(f * 2.1) + 0.5 * Math.sin(f * 4.3 + 2))).toFixed(2)},${(oy + fearK * 0.8 * Math.sin(f * 2.9 + 1)).toFixed(2)}) scale(${(flipEff ? -k : k) * turnXs},${k})`}>
-        <g transform={lean ? `rotate(${lean.toFixed(1)} 0 -150)` : undefined}>
-          <g dangerouslySetInnerHTML={{ __html: svg }} />
+        <g transform={lean || (img && !img.parts && walking) ? `rotate(${(lean + (img && !img.parts && walking ? 1.6 * imgWalk.sw * walkAmt : 0)).toFixed(2)} 0 ${img && !img.parts ? 0 : -150})` : undefined}>
+          <g transform={img && sideways ? 'skewY(-3.5) scale(0.9 1)' : undefined}>
+          {img && !img.parts && <image href={img.href} x={img.x} y={img.y} width={img.w} height={img.h} />}
+          {img && img.parts ? (() => {
+            // picture puppet (user's own picture split into pieces): legs behind the body, arms and head in front
+            const P = img.parts!;
+            const side = (view as string) === 'side' || (view as string) === 'back3';
+            const legA = (side ? 16 : 5) * imgWalk.sw * imgWalk.amt;
+            const armA = (side ? 12 : 6) * imgWalk.sw * imgWalk.amt;
+            const lift = (v: number) => (side ? 0 : Math.max(0, v) * 7 * imgWalk.amt);
+            const piece = (n: string, tf: string) => P[n] ? (
+              <g key={n} transform={tf}><image href={P[n].href} x={P[n].x} y={P[n].y} width={P[n].w} height={P[n].h} /></g>
+            ) : null;
+            const rot = (n: string, deg: number) => P[n] ? `rotate(${deg.toFixed(2)} ${P[n].px} ${P[n].py})` : '';
+            const raise = hand ? armAngle(hand) : null;
+            const hd = Math.max(-5, Math.min(5, headSafe));
+            return (
+              <>
+                {piece('leg-l', `translate(0 ${(-lift(imgWalk.sw)).toFixed(2)}) ${rot('leg-l', legA)}`)}
+                {piece('leg-r', `translate(0 ${(-lift(-imgWalk.sw)).toFixed(2)}) ${rot('leg-r', -legA)}`)}
+                <image href={img.href} x={img.x} y={img.y} width={img.w} height={img.h} />
+                {piece('arm-l', rot('arm-l', -armA))}
+                {piece('arm-r', rot('arm-r', raise !== null ? raise : armA))}
+                <g transform={P.head ? `rotate(${hd.toFixed(2)} ${P.head.px} ${P.head.py})${side ? ` translate(${(P.head.px * 0.0 + 5).toFixed(1)} 0) translate(${P.head.px} ${P.head.py}) scale(0.94 1) translate(${-P.head.px} ${-P.head.py})` : ''}` : undefined}>
+                  {piece('head', '')}
+                  <g dangerouslySetInnerHTML={{ __html: svg }} />
+                </g>
+              </>
+            );
+          })() : null}
+          {!(img && img.parts) && <g dangerouslySetInnerHTML={{ __html: svg }} />}
+          </g>
         </g>
       </g>
     </>
