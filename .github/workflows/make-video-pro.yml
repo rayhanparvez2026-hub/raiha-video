@@ -6,6 +6,10 @@ on:
       job_id:
         description: "unique job id (files are in jobs/<id>/voice.mp3 and voice.srt)"
         required: true
+      skill:
+        description: "skill name (folder in skills/); empty = the built-in skill"
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -18,6 +22,11 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - name: Select the skill
+        env:
+          SKILL: ${{ inputs.skill }}
+        run: |
+          if [ -n "$SKILL" ] && [ -d "skills/$SKILL" ]; then python3 tools/install_skill.py "skills/$SKILL"; fi
       - name: Install
         run: |
           sudo apt-get update -y -q && sudo apt-get install -y -q ffmpeg

@@ -26,12 +26,15 @@ jobs:
           cp "jobs/$JOB/skill.skill" /tmp/skill.skill
           git rm -rq "jobs/$JOB"
           python3 tools/install_skill.py /tmp/skill.skill
+          echo "installed for the check"
       - name: Check that it still builds
         run: |
           npm install --no-audit --no-fund
           npx tsc --noEmit
-      - name: Save
+      - name: Save as its own skill
         run: |
+          git checkout -- . && git clean -fdq -e node_modules -e out
+          python3 tools/store_skill.py /tmp/skill.skill
           git config user.name "raiha-bot"; git config user.email "bot@users.noreply.github.com"
           git add -A
           git commit -qm "install skill (${{ inputs.job_id }})" || echo "nothing changed"

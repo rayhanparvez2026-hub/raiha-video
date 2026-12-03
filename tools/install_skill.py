@@ -3,8 +3,10 @@
 The template replaces the current one; Raiha's own glue files are kept."""
 import os, re, shutil, sys, zipfile, glob
 z = sys.argv[1]; tmp = '/tmp/skill_x'
-shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
-zipfile.ZipFile(z).extractall(tmp)
+if os.path.isdir(z): tmp = z            # a stored skill folder (skills/<name>)
+else:
+    shutil.rmtree(tmp, ignore_errors=True); os.makedirs(tmp)
+    zipfile.ZipFile(z).extractall(tmp)
 roots = [os.path.dirname(p) for p in glob.glob(tmp + '/**/SKILL.md', recursive=True)]
 if not roots: print('no SKILL.md in the file'); sys.exit(2)
 root = sorted(roots, key=len)[0]
@@ -12,7 +14,7 @@ tpl = os.path.join(root, 'template')
 if not os.path.isdir(os.path.join(tpl, 'src')): print('this skill has no template/src (not a Remotion video skill)'); sys.exit(3)
 KEEP = {'.github', '.gitignore', 'jobs', 'skill', 'node_modules', 'out', '.git',
         'tools/author.py', 'tools/finish_pro.sh', 'tools/fallback_plan.py', 'tools/tts.py', 'tools/make_story.py', 'tools/install_skill.py',
-        'src/auto.tsx', 'src/story.json'}
+        'src/auto.tsx', 'src/story.json', 'skills'}
 # remove old template files (not the kept glue), then copy the new template
 for top in ['src', 'public', 'tools']:
     for dp, _, fs in os.walk(top):
