@@ -72,6 +72,7 @@ const parse = (t: string) =>
     </div>
   ));
 
+const WHO_BN: Record<string, string> = { rahim: 'রহিম', rahima: 'রহিমা', boy: 'ছেলে', girl: 'মেয়ে', old_man: 'বৃদ্ধ', bearded_man: 'দাড়িওয়ালা লোক', buri: 'বুড়ি', lomba_dari_buro: 'লম্বা দাড়ির বুড়ো', sele: 'যুবক', petni: 'পেত্নী', bhut: 'ভূত', brahmadaitya: 'ব্রহ্মদৈত্য' };
 const Caption: React.FC<{ cap: Cap; len: number }> = ({ cap, len }) => {
   const f = useCurrentFrame();
   const sp = spring({ frame: f, fps: FPS, config: SPRING });
@@ -79,7 +80,7 @@ const Caption: React.FC<{ cap: Cap; len: number }> = ({ cap, len }) => {
   return (
     <div style={{ position: 'absolute', left: 0, right: 0, bottom: 168, display: 'flex', justifyContent: 'center', opacity: Math.min(1, sp) * out, transform: `translateY(${(1 - sp) * 14}px) scale(${0.92 + 0.08 * sp})` }}>
       <div style={{ padding: '12px 24px', borderRadius: 20, background: C.card, boxShadow: '0 4px 14px #0003', fontFamily: 'Hind', fontWeight: 700, fontSize: 28, lineHeight: 1.38, color: C.ink, textAlign: 'center', whiteSpace: 'nowrap' }}>
-        {cap.who && <div style={{ fontSize: 14, fontWeight: 600, color: '#8a7a68', marginBottom: 2 }}>● {cap.who}</div>}
+        {cap.who && <div style={{ fontSize: 14, fontWeight: 600, color: '#8a7a68', marginBottom: 2 }}>● {WHO_BN[cap.who] || cap.who}</div>}
         {parse(cap.t)}
       </div>
     </div>

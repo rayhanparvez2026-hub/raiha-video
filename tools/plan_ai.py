@@ -64,7 +64,7 @@ def call(prompt, model):
 numbered = '\n'.join(f'{i}. {t}' for i, t in enumerate(cues, 1))
 prompt = f"""You are the director of a Bangla animated story video. Below are the numbered narration lines (SRT cues). Plan the scenes.
 
-Return ONLY JSON: {{"scenes":[{{"caps":[firstCueNo,lastCueNo],"place":"...","mood":"day|dusk|rain|night","shot":"wide|medium|close","cast":[{{"who":"...","expr":"...","pos":"left|center|right"}}],"fx":[]}}],"speakers":{{"cueNo":"who"}}}}
+Return ONLY JSON: {{"scenes":[{{"caps":[firstCueNo,lastCueNo],"place":"...","mood":"day|dusk|rain|night","shot":"wide|medium|close","cast":[{{"who":"...","expr":"...","pos":"left|center|right","move":"none|walk_left|walk_right"}}],"fx":[]}}],"speakers":{{"cueNo":"who"}}}}
 
 RULES
 - {N} cues in total. Scenes are in order, contiguous, cover cue 1 to cue {N} exactly, no gaps, no overlap. About {max(4, min(18, N // 3 or 1))} scenes: change the scene when the place, the people, the time or the action changes.
@@ -73,6 +73,10 @@ RULES
 - who must be one of: {', '.join(CHARS)}. rahim = the young husband (main man). rahima = Rahim's young wife only (never mother, never a ghost). Other people: boy, girl, old_man, bearded_man, buri (old woman), sele (young man), lomba_dari_buro (long beard old man). Ghosts only when the story has a ghost: petni, bhut, brahmadaitya. If the narrator tells it in first person, the narrator is rahim.
 - 1 to 3 characters per scene. Use shot close for an emotional moment with one person, wide for walking/place, medium otherwise. Vary shots between neighbouring scenes.
 - expr one of: {', '.join(EXPRS)} (scared or shocked = surprised, crying = sad).
+- TIME OF DAY: mood must follow the narration. Day, morning, noon, "green village", happy daytime = day. Evening = dusk. Rain = rain. Night, dark, ghosts = night. Do NOT use night for a daytime line. The first scene of a happy village story is normally day.
+- ONLY the people and ghosts that the narration itself mentions or clearly implies may appear. Never add a new person (for example an old man) who is not named in those lines. A moral or closing line ("greed ruins people", "he never was greedy again") is spoken by the narrator: show the main character (rahim), and leave it out of speakers.
+- A scene that shows someone walking, going out, running home or coming back: shot wide, and give that one character move walk_right or walk_left (the rest none). Otherwise move is none. Not more than half of the scenes should have a walker.
+- Use fx fog only for 1 or 2 really spooky scenes, never in a normal scene. Do not stack fog and dark in every scene.
 - fx optional list from: {', '.join(FX)} (fog/dark for scary night, lightning for storm or a shock).
 - speakers: for lines that are a character talking (inside quotes), map the cue number to who speaks; leave the narrator's lines out.
 {('USER INSTRUCTIONS (follow them): ' + INS) if INS else ''}
@@ -111,8 +115,12 @@ for j, s in enumerate(raw_sc):
         if w not in CHARS: continue
         x = {'who': w, 'expr': c.get('expr') if c.get('expr') in EXPRS else 'neutral'}
         if c.get('pos') in ('left', 'center', 'right'): x['pos'] = c['pos']
+        if c.get('move') == 'walk_right': x['walk'] = [90, 440]
+        elif c.get('move') == 'walk_left': x['walk'] = [440, 90]
         cast.append(x)
     if not cast: cast = [{'who': 'rahim', 'expr': 'neutral'}]
+    ws = [c for c in cast if 'walk' in c]
+    for c in ws[1:]: c.pop('walk')
     scenes.append({'caps': [a, b], 'place': s.get('place') if s.get('place') in PLACES else 'road',
                    'mood': s.get('mood') if s.get('mood') in ('day', 'dusk', 'rain', 'night') else 'night',
                    'shot': s.get('shot') if s.get('shot') in ('wide', 'medium', 'close') else None,

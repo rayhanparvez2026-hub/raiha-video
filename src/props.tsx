@@ -55,7 +55,7 @@ export const Ground: React.FC<{ y?: number; color?: string; dark?: string }> = (
   </>
 );
 /** Global kuyasha strength: 0.5 = half of the original look. Applies to every <Fog>, whatever its `opacity`. Set to 1 for the old strength. */
-export const FOG_STRENGTH = 0.5;
+export const FOG_STRENGTH = 0.3;
 /** Kuyasha (mist): 15 cloud-like clusters of soft feather-edged puffs that drift across the WHOLE frame at different heights,
  *  sizes and speeds. Put it in FRONT of the ground and behind the characters. The `*Night` backgrounds already include it.
  *  `y` is kept for compatibility only; `opacity` = overall strength (0.22 default, 0.12 for a barely-there mist). */

@@ -27,6 +27,17 @@ const BG: Record<string, (f: number, mood: Mood) => React.ReactNode> = {
   haunted_room: (f) => <P.HauntedRoomNight f={f} />,
   jungle: (f) => <P.JongolNight f={f} />,
 };
+// Daytime / dusk versions: the same places, but with a day sky, light ground and no fog or night glow.
+const DAYBG: Record<string, (f: number, dusk: boolean) => React.ReactNode> = {
+  village: (f, d) => (<><P.Sky kind={d ? 'dusk' : 'day'} f={f} /><P.Tree kind="palm" x={470} y={560} s={0.8} f={f} /><P.Tree kind="mango" x={50} y={570} s={0.9} f={f} /><P.Ghorbari kind="mud" x={300} y={590} s={0.9} f={f} /><P.Ground color={d ? '#3a4a2c' : '#6f9a4a'} dark={d ? '#2b381f' : '#567c38'} /><P.Fence x={330} y={660} w={180} /><P.Bush x={70} y={640} s={1.1} /></>),
+  pond: (f, d) => (<><P.Sky kind={d ? 'dusk' : 'day'} f={f} /><P.Tree kind="mango" x={70} y={570} s={1} f={f} /><P.Tree kind="palm" x={470} y={560} s={0.9} f={f} /><P.Ground color={d ? '#3a4a2c' : '#6f9a4a'} dark={d ? '#2b381f' : '#567c38'} /><P.Pukurghat x={270} y={620} s={1.1} f={f} /></>),
+  trees: (f, d) => (<><P.Sky kind={d ? 'dusk' : 'day'} f={f} />{[30, 120, 210, 300, 390, 480].map((x, i) => <P.Tree key={i} kind="bamboo" x={x} y={600 + (i % 2) * 20} s={1.1 + (i % 3) * 0.1} f={f} />)}<P.Ground color={d ? '#34462a' : '#5f8a40'} dark={d ? '#27371f' : '#4a6e32'} /><P.Path /></>),
+  canal: (f, d) => (<><P.Sky kind={d ? 'dusk' : 'day'} f={f} /><P.Tree kind="palm" x={450} y={560} s={0.9} f={f} /><P.Ground color={d ? '#4a5a2a' : '#7aa84a'} dark={d ? '#3a4a20' : '#5f8a38'} />{[0, 1, 2, 3, 4, 5].map((r) => Array.from({ length: 12 }, (_, c) => <P.Grass key={`${r}-${c}`} x={(c * 54 + r * 20) % 560} y={640 + r * 40} s={0.9 + r * 0.12} color={r % 2 ? '#8aa648' : '#6f9038'} />))}<P.Path /></>),
+  ruin: (f, d) => (<><P.Sky kind={d ? 'dusk' : 'day'} f={f} /><P.Tree kind="banyan" x={90} y={585} s={1} f={f} /><P.Ground color={d ? '#3a4a2c' : '#6f9a4a'} dark={d ? '#2b381f' : '#567c38'} /><P.Mandir x={270} y={610} s={1.15} f={f} /><P.Bush x={470} y={650} /></>),
+  graveyard: (f, d) => (<><P.Sky kind={d ? 'dusk' : 'day'} f={f} /><P.Tree kind="banyan" x={460} y={580} s={0.8} f={f} /><P.Ground color={d ? '#3a4a2c' : '#6f9a4a'} dark={d ? '#2b381f' : '#567c38'} /><P.GraveRows y={650} rows={3} /></>),
+  jungle: (f, d) => (<><P.Sky kind={d ? 'dusk' : 'day'} f={f} /><P.Tree kind="banyan" x={170} y={590} s={0.9} f={f} /><P.Tree kind="banyan" x={400} y={600} s={1} f={f} /><P.Ground color={d ? '#2f4424' : '#4f7a38'} dark={d ? '#233319' : '#3c6128'} /><P.Path /><P.Bush x={90} y={680} /></>),
+};
+const DAYKEY: Record<string, string> = { village_night: 'village', river: 'pond', haunted_room: 'village' };
 const POS: Record<string, number> = { left: 140, center: 270, right: 400 };
 const BASE: Record<string, string> = {
   rahim: 'man-kurta', rahima: 'woman-saree', boy: 'boy-cap', girl: 'girl-purple', old_man: 'old-man',
@@ -50,11 +61,14 @@ export const AutoScene: React.FC<{ i: number; t0: number; dur: number }> = ({ i,
   const { f, t } = useT(t0);
   const sc = SC[i];
   const mood: Mood = sc.mood || 'day';
-  const bg = (BG[sc.place] || BG.road)(f + Math.round(t0 * 30), mood);
+  const ff = f + Math.round(t0 * 30);
+  const dk = DAYBG[DAYKEY[sc.place] || sc.place];
+  // a day or dusk scene never gets a night background (the room indoors stays as it is)
+  const bg = mood !== 'night' && dk && sc.place !== 'haunted_room' ? dk(ff, mood === 'dusk') : (BG[sc.place] || BG.road)(ff, mood);
   const shot = sc.shot || (sc.cast.length > 1 ? 'wide' : 'medium');
   const fx = sc.fx || [];
   return (
-    <Stage dur={dur} push={sc.push ?? 0.04}>
+    <Stage dur={dur} push={sc.push ?? 0.06}>
       {bg}
       {sc.cast.map((a, k) => {
         const rp = roleProps(a.who);
@@ -76,7 +90,7 @@ export const AutoScene: React.FC<{ i: number; t0: number; dur: number }> = ({ i,
             mouth={mouthOpen(a.who, t)} />
         );
       })}
-      {fx.includes('fog') && <P.Fog f={f} />}
+      {fx.includes('fog') && <P.Fog f={f} opacity={0.12} />}
       {fx.includes('dark') && <Darkness f={f} from={0} opacity={0.4} />}
       {fx.includes('lightning') && <LightningFlash f={f} at={[Math.round(dur * 0.4)]} />}
       {fx.includes('vignette') && <Vignette strength={0.5} />}
