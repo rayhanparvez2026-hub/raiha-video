@@ -138,3 +138,13 @@ Camera and depth (`chrome.tsx`):
 - `turnTo(t, start, end, from = 0, to = 1)` -> 0..1 for `turn` (whole body turns round, stays turned).
 - `lookDuring(t, start, end, ramp = 0.3)` -> 0..1 for `lookAmt` / `lookBack` (look only between start and end).
 - `<Person lookAt={[x, y]} lookAmt={lookDuring(t, 5, 7)} />`, `<Person lookBack={lookDuring(t, 3, 4.5)} />`, `<Person turn={turnTo(t, 4, 4.8)} />`. See `references/characters.md`.
+
+
+## Motorcycle (v-new)
+`P.Motorcycle` (src/props.tsx, side view facing right, `flip` faces left). Give it the SAME `x`, `y`, `s` as the rider and draw the rider after it:
+```tsx
+const x = -90 + u * 720, y = 705 - 128.3 * 0.918;   // u = 0..1 progress across the scene, feet line 705
+<P.Motorcycle x={x} y={y} s={1} spin={f * 22} />
+<Person {...CAST.rahim} x={x} y={y} s={1} pose="sit" view="side" />
+```
+`spin` is the wheel angle in degrees (use `f * 22` for a moving bike). The bike is built about 2.1x the Chair size so it matches a rider of s=1. In auto mode a scene with `"ride": true` and one cast member does this for you.

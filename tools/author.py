@@ -111,6 +111,7 @@ HARD RULES (the user's own):
 - Keep the code compact. One scene component per scene is fine; share helpers where it saves lines.
 - EVERY scene must show, with characters acting, exactly what its own narration lines say (who does what, where). The picture must match the words: if the line says he took him on a motorcycle, show the motorcycle ride; if it says he looked in the mirror, show the mirror.
 - NEVER fill a scene with abstract infographics or generic icons (result card, loudspeaker, number grid, question mark, big symbol) unless the narration literally talks about that object. Use the place, the people and their action instead. Use the SAME character for the same person in every scene.
+- Follow EVERYTHING the skill describes (characters, expressions, walking, shots, scenery, fx, fear, mirror, ghosts, vehicles). Use the library first. Whenever the narration shows an object, vehicle, animal or place that the library does not have, DRAW IT YOURSELF as a small React SVG component inside scenes.tsx (flat vector, dark outline like the library, sized to match the characters) and use it in the scene. Never skip it and never replace it with an abstract icon. A motorcycle already exists: P.Motorcycle in props (see template-api.md), with the rider as <Person pose="sit" view="side"> at the same x,y.
 - Sound effects only for things the viewer SEES (door, thunder...). No tick, pop, whoosh, hiss. SFX may be an empty list.
 """
 

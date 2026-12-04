@@ -15,7 +15,7 @@ permissions:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 170
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -45,25 +45,36 @@ jobs:
           if [ -f "jobs/$JOB/instructions.txt" ]; then cp "jobs/$JOB/instructions.txt" out/instructions.txt; fi
           python3 tools/check_audio.py --voice || bash tools/clean_voice.sh || true
           python3 tools/make_rms.py public/voice.mp3 src/rms.json
-      - name: Plan the scenes with AI (a safe plan, falls back to simple scenes)
-        timeout-minutes: 30
+      - name: Author the scenes with the skill (full skill mode); if it cannot, fall back to the safe plan, then to simple scenes
+        timeout-minutes: 75
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          if python3 tools/plan_ai.py out/voice.srt out/instructions.txt out/plan.json; then echo "mode=ai plan"; else
-            echo "AI planner unavailable, using simple scenes"
-            python3 tools/fallback_plan.py out/voice.srt out/plan.json
+          mkdir -p out
+          safe_plan() {
+            git checkout -- src/Video.tsx src/scenes.tsx src/data.ts 2>/dev/null || true
+            if python3 tools/plan_ai.py out/voice.srt out/instructions.txt out/plan.json; then echo "mode=safe ai plan"; else
+              echo "AI planner unavailable, using simple scenes"
+              python3 tools/fallback_plan.py out/voice.srt out/plan.json
+            fi
+            python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
+          }
+          if [ -n "$GEMINI_API_KEY" ] && [ -d skill ] && timeout 3600 python3 tools/author.py out/voice.srt public/voice.mp3 out/instructions.txt; then
+            bash tools/finish_pro.sh; echo author > out/mode; echo "mode=author (full skill)"
+          else
+            echo "author mode did not finish, using the safe plan"; echo safe > out/mode; safe_plan
           fi
-          python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
-          npx tsc --noEmit
-      - name: Render (if the AI scenes fail, rebuild with simple auto scenes and render again)
+          npx tsc --noEmit || { echo "type check failed, using the safe plan"; echo safe > out/mode; safe_plan; npx tsc --noEmit; }
+      - name: Render (if the scenes fail, rebuild with the safe plan and simple scenes and render again)
         timeout-minutes: 90
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           R="npx remotion render StoryVideo out/video.mp4 --codec=h264 --x264-preset=veryfast --concurrency=4 --image-format=jpeg --jpeg-quality=90 --timeout=180000"
-          if $R; then echo "render ok (AI scenes)"; else
-            echo "AI scenes failed to render, using simple auto scenes"
+          if $R; then echo "render ok ($(cat out/mode))"; else
+            echo "render failed, rebuilding with simple auto scenes"
             rm -f out/video.mp4
-            git checkout -- src/scenes.tsx src/data.ts 2>/dev/null || true
+            git checkout -- src/Video.tsx src/scenes.tsx src/data.ts 2>/dev/null || true
             python3 tools/fallback_plan.py out/voice.srt out/plan.json
             python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
             npx tsc --noEmit

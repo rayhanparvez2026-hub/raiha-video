@@ -42,3 +42,13 @@ Every lamp, fire or lantern halo must be a smooth gradient, never a flat `<circl
 
 ## Khat (bed) and Kombol (blanket), v34
 `<Khat x y s w sheet wood net f />` is a side-view wooden bed: x = middle, y = TOP OF THE MATTRESS, headboard and pillow on the left (matching `pose="lie"`), `w` = length (default 430, a character at s 0.8 is about 320 px long), `net` adds a mosquito-net frame. Draw it first, then the person, then `<Kombol x y s w cover hipX top color f />` on top: the cloth follows the body (chest, belly, hips, knee hump, foot tent), droops past the foot and hangs over the side of the mattress in folds, so the whole body looks covered (`cover` 1 = pulled up over the body to the chest, 0 = legs only: pass `cover={lie}` and it slides down by itself as the person sits up; `hipX` = the hip's x relative to the bed middle, default 30). Put it on a room background such as `RoomNight` or `HauntedRoomNight`; keep the bed between y 300 and 600 so the caption box stays free.
+
+
+## Motorcycle (v-new)
+`P.Motorcycle` (src/props.tsx, side view facing right, `flip` faces left). Give it the SAME `x`, `y`, `s` as the rider and draw the rider after it:
+```tsx
+const x = -90 + u * 720, y = 705 - 128.3 * 0.918;   // u = 0..1 progress across the scene, feet line 705
+<P.Motorcycle x={x} y={y} s={1} spin={f * 22} />
+<Person {...CAST.rahim} x={x} y={y} s={1} pose="sit" view="side" />
+```
+`spin` is the wheel angle in degrees (use `f * 22` for a moving bike). The bike is built about 2.1x the Chair size so it matches a rider of s=1. In auto mode a scene with `"ride": true` and one cast member does this for you.
