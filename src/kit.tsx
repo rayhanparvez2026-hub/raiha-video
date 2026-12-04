@@ -1,5 +1,6 @@
 import React from 'react';
-import { interpolate, spring, useCurrentFrame } from 'remotion';
+import { spring, useCurrentFrame } from 'remotion';
+import { interpolate } from './safe';
 import { C, FPS, SPRING, T, bn, clamp } from './theme';
 import { Stage } from './chrome';
 import { Person, Mini, Bubble, PersonP, CharName, Mouth } from './figures';

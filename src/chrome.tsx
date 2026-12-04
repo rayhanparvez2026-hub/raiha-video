@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { AbsoluteFill, Sequence, delayRender, continueRender, interpolate, spring, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Sequence, delayRender, continueRender, spring, staticFile, useCurrentFrame } from 'remotion';
+import { interpolate } from './safe';
 import { C, FPS, SPRING, T, clamp } from './theme';
 import { CAPS, SCENE_TAGS, Cap } from './data';
 import { PAGE_NAME } from './brand';
@@ -43,7 +44,8 @@ export const Stage: React.FC<{ dur: number; push?: number; pan?: [number, number
   const margin = pan ? Math.max(Math.abs(pan[0]), Math.abs(pan[1])) : 0;
   // shake=[fromFrame, toFrame, amp?]: gentle trembling of the whole picture (a ghost is near). Frames are local to the scene,
   // amp in design px (default 1.4 = barely noticeable, 3 = strong). It eases in and out over 8 frames and never jumps.
-  const shAmp = shake ? (shake[2] ?? 1.4) : 0;
+  const shOk = !!shake && shake[1] - shake[0] > 2;
+const shAmp = shake && shOk ? (shake[2] ?? 1.4) : 0;
   const shR = shake ? Math.max(1, Math.min(8, (shake[1] - shake[0]) / 2)) : 1;
   const shEase = shake ? interpolate(f, [shake[0], shake[0] + shR, shake[1] - shR, shake[1]], [0, 1, 1, 0], clamp) : 0;
   const shX = shAmp * shEase * (Math.sin(f * 1.9) + 0.5 * Math.sin(f * 3.7 + 1)) * 2;
