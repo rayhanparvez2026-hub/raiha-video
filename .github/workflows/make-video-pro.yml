@@ -93,8 +93,7 @@ jobs:
             python3 tools/progress.py "$JOB" detail "The scenes could not be drawn, rebuilding with simple scenes" || true
             rm -f out/video.mp4
             git checkout -- src/Video.tsx src/scenes.tsx src/data.ts 2>/dev/null || true
-            python3 tools/fallback_plan.py out/voice.srt out/plan.json
-            python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
+            safe_plan
             npx tsc --noEmit
             render_live
           fi
