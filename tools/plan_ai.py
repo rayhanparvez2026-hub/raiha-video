@@ -5,7 +5,10 @@ tools/make_story.py then builds guaranteed-valid scenes from it, so the render c
 Exit 0 = plan.json written. Non-zero = caller falls back to tools/fallback_plan.py."""
 import json, os, re, sys, time, urllib.request, urllib.error
 srt, insf, out = sys.argv[1], sys.argv[2], sys.argv[3]
-KEYS = [k.strip() for k in (os.environ.get('GEMINI_API_KEY', ''), os.environ.get('GEMINI_API_KEY_2', ''), os.environ.get('GEMINI_API_KEY_3', '')) if k and k.strip()]
+_raw = ','.join(os.environ.get(n, '') for n in ('GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEYS'))
+KEYS = []
+for _k in re.split(r'[\s,;]+', _raw):
+    if _k and _k not in KEYS: KEYS.append(_k)
 KEY = KEYS[0] if KEYS else ''
 if not KEY: print('no GEMINI_API_KEY'); sys.exit(2)
 INS = open(insf, encoding='utf-8').read().strip() if insf != '-' and os.path.exists(insf) else ''

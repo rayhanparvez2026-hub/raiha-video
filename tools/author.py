@@ -18,7 +18,10 @@ def note(t):
 
 srt, mp3 = sys.argv[1], sys.argv[2]
 INS = open(sys.argv[3], encoding='utf-8').read().strip()[:8000] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else ''
-KEYS = [k.strip() for k in (os.environ.get('GEMINI_API_KEY', ''), os.environ.get('GEMINI_API_KEY_2', ''), os.environ.get('GEMINI_API_KEY_3', '')) if k and k.strip()]
+_raw = ','.join(os.environ.get(n, '') for n in ('GEMINI_API_KEY', 'GEMINI_API_KEY_2', 'GEMINI_API_KEY_3', 'GEMINI_API_KEYS'))
+KEYS = []
+for _k in re.split(r'[\s,;]+', _raw):
+    if _k and _k not in KEYS: KEYS.append(_k)
 KEY = KEYS[0] if KEYS else ''
 def discover_models():
     """Ask the API which models this key can use; best first (pro, then flash, then lite)."""
