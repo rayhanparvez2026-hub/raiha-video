@@ -660,7 +660,7 @@ export const Motorcycle: React.FC<{ x: number; y: number; s?: number; spin?: num
     </g>
   );
   return (
-    <g transform={`translate(${x},${y}) scale(${flip ? -k : k},${k}) translate(0,17) scale(1.5) translate(0,-17)`} strokeLinejoin="round" strokeLinecap="round">
+    <g transform={`translate(${x},${y}) scale(${flip ? -k : k},${k}) translate(0,17) scale(2.1) translate(0,-17)`} strokeLinejoin="round" strokeLinecap="round">
       <Wheel cx={-42} /><Wheel cx={92} />
       <path d="M92 38 L70 -4" stroke="#7d848c" strokeWidth={7} fill="none" />
       <path d="M58 -8 L78 -12" stroke="#222" strokeWidth={6} fill="none" />

@@ -74,7 +74,7 @@ export const AutoScene: React.FC<{ i: number; t0: number; dur: number }> = ({ i,
       {sc.ride && sc.cast[0] && (() => {
         const rp = roleProps(sc.cast[0].who);
         const u = Math.min(1, Math.max(0, (t - sc.s) / Math.max(0.5, sc.e - sc.s - 0.4)));
-        const x = -90 + u * 720, y = 705 - 96.5 * 0.918 + Math.sin(f / 3) * 1.6;
+        const x = -90 + u * 720, y = 705 - 128.3 * 0.918 + Math.sin(f / 3) * 1.6;
         return (
           <>
             <P.Motorcycle x={x} y={y} s={1} spin={f * 22} />
