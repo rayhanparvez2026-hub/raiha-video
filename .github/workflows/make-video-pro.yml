@@ -16,6 +16,9 @@ jobs:
   render:
     runs-on: ubuntu-latest
     timeout-minutes: 170
+    env:
+      JOB: ${{ inputs.job_id }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,6 +29,7 @@ jobs:
         env:
           SKILL: ${{ inputs.skill }}
         run: |
+          python3 tools/progress.py "$JOB" stage "Preparing tools" || true
           if [ -n "$SKILL" ] && [ -d "skills/$SKILL" ]; then python3 tools/install_skill.py "skills/$SKILL"; fi
       - name: Install
         run: |
@@ -35,9 +39,8 @@ jobs:
           node gen-sfx.mjs
           node tools/new_sfx.mjs cricket howl hoot creak footstep heartbeat whisper bell thunder stinger knock wind drip chain || true
       - name: Inputs
-        env:
-          JOB: ${{ inputs.job_id }}
         run: |
+          python3 tools/progress.py "$JOB" stage "Reading your MP3 and SRT" || true
           test -f "jobs/$JOB/voice.mp3" && test -f "jobs/$JOB/voice.srt"
           mkdir -p out
           cp "jobs/$JOB/voice.mp3" public/voice.mp3
@@ -51,6 +54,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           mkdir -p out
+          python3 tools/progress.py "$JOB" stage "Writing and checking scenes" || true
           safe_plan() {
             git checkout -- src/Video.tsx src/scenes.tsx src/data.ts 2>/dev/null || true
             if python3 tools/plan_ai.py out/voice.srt out/instructions.txt out/plan.json; then echo "mode=safe ai plan"; else
@@ -62,36 +66,48 @@ jobs:
           if [ -n "$GEMINI_API_KEY" ] && [ -d skill ] && timeout 3600 python3 tools/author.py out/voice.srt public/voice.mp3 out/instructions.txt; then
             bash tools/finish_pro.sh; echo author > out/mode; echo "mode=author (full skill)"
           else
-            echo "author mode did not finish, using the safe plan"; echo safe > out/mode; safe_plan
+            echo "author mode did not finish, using the safe plan"; echo safe > out/mode; python3 tools/progress.py "$JOB" detail "The full skill mode did not finish, using the simpler plan" || true; safe_plan
           fi
           npx tsc --noEmit || { echo "type check failed, using the safe plan"; echo safe > out/mode; safe_plan; npx tsc --noEmit; }
       - name: Render (if the scenes fail, rebuild with the safe plan and simple scenes and render again)
         timeout-minutes: 90
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
+          python3 tools/progress.py "$JOB" stage "Rendering video" || true
           R="npx remotion render StoryVideo out/video.mp4 --codec=h264 --x264-preset=veryfast --concurrency=4 --image-format=jpeg --jpeg-quality=90 --timeout=180000"
-          if $R; then echo "render ok ($(cat out/mode))"; else
+          render_live() {
+            : > out/render.log
+            $R > out/render.log 2>&1 &
+            RP=$!
+            while kill -0 $RP 2>/dev/null; do
+              sleep 20
+              L=$(tr '\r' '\n' < out/render.log | grep -oE 'Rendered [0-9]+/[0-9]+' | tail -1 || true)
+              if [ -n "$L" ]; then N=${L#Rendered }; A=${N%/*}; B=${N#*/}; [ "$B" -gt 0 ] && python3 tools/progress.py "$JOB" detail "Drawing frames: $A of $B ($((100*A/B))%)" || true; fi
+            done
+            wait $RP
+            RC=$?
+            tr '\r' '\n' < out/render.log | tail -5
+            return $RC
+          }
+          if render_live; then echo "render ok ($(cat out/mode))"; else
             echo "render failed, rebuilding with simple auto scenes"
+            python3 tools/progress.py "$JOB" detail "The scenes could not be drawn, rebuilding with simple scenes" || true
             rm -f out/video.mp4
             git checkout -- src/Video.tsx src/scenes.tsx src/data.ts 2>/dev/null || true
             python3 tools/fallback_plan.py out/voice.srt out/plan.json
             python3 tools/make_story.py out/plan.json out/voice.srt public/voice.mp3
             npx tsc --noEmit
-            $R
+            render_live
           fi
       - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
-          JOB: ${{ inputs.job_id }}
         run: |
+          python3 tools/progress.py "$JOB" stage "Uploading video" || true
           ffprobe -v error -show_entries stream=width,height,r_frame_rate,codec_name -of csv=p=0 out/video.mp4
           gh release create "video-$JOB" out/video.mp4 --title "video $JOB" --notes "pro video"
+          python3 tools/progress.py "$JOB" done || true
       - name: Remove the uploaded voice and subtitles from the repo
         if: always()
-        env:
-          JOB: ${{ inputs.job_id }}
         run: |
+          python3 tools/progress.py "$JOB" clear || true
           git config user.name "raiha-bot"; git config user.email "bot@users.noreply.github.com"
           git fetch origin main -q && git checkout -q -B cleanup origin/main
           if [ -d "jobs/$JOB" ]; then git rm -rq "jobs/$JOB" && git commit -qm "remove job $JOB" && git push -q origin HEAD:main || true; fi

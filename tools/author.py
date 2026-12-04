@@ -11,6 +11,10 @@ Exit code 0 = src/scenes.tsx and src/data.ts are ready. Non-zero = caller should
 """
 import json, os, re, subprocess, sys, time, urllib.request, urllib.error
 START = time.time()
+def note(t):
+    try:
+        if os.environ.get('JOB'): subprocess.run(['python3', 'tools/progress.py', os.environ['JOB'], 'detail', t], timeout=60)
+    except Exception: pass
 
 srt, mp3 = sys.argv[1], sys.argv[2]
 INS = open(sys.argv[3], encoding='utf-8').read().strip()[:8000] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else ''
@@ -243,10 +247,12 @@ Answer with ONLY a JSON array, no fences: [{{"s":0,"e":4.2,"place":"...","mood":
     except Exception as e:
         print('storyboard skipped', str(e)[:150]); return ''
 
+note('Planning the scenes from your story')
 BOARD = storyboard()
 print('storyboard', 'ok' if BOARD else 'none', flush=True)
 
 # ---------- loop ----------
+note('Writing the scene code')
 txt = ask(build_prompt())
 tsx, speak, tags, sfx = parse(txt)
 ok = False
@@ -256,6 +262,7 @@ for rnd in range(5):
         tsx, speak, tags, sfx = parse(txt); continue
     open('src/scenes.tsx', 'w', encoding='utf-8').write(tsx + '\n')
     write_data(speak, tags, sfx)
+    note('Checking the code (round %d)' % (rnd + 1))
     ok, errs = check()
     print('tsc round', rnd, 'ok' if ok else 'errors', flush=True)
     if ok: break
@@ -288,6 +295,7 @@ def review_round(n):
     global tsx, speak, tags, sfx
     if time.time() - START > 2400: print('review skipped: time'); return False
     try:
+        note('Looking at the finished pictures (round %d)' % (n + 1))
         shots = stills()
         if len(shots) < 2: print('review: no stills'); return False
         parts = [{'text': 'You are the quality checker of a Bangla animated story video. Below are frames, one per scene, in order. For each, the narration of that moment is in the SRT. Check: (1) the characters shown match the story (Rahim, Rahima...) and nobody is missing or cut off at the edge, (2) characters do not overlap each other or stand on top of the caption box (bottom 25 percent of the frame is for captions), (3) the place matches the story, (4) the frame is not empty or broken, (5) variety between scenes. Be strict but practical. Answer ONLY JSON: {"scenes":[{"i":0,"ok":true,"problem":"","fix":""}]} where i is the frame number below and fix is a concrete change to the scene code.\n\nSRT:\n' + srt_text[:5000]}]
