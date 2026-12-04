@@ -645,6 +645,36 @@ export const JongolNight: React.FC<{ f?: number }> = ({ f = 0 }) => (
 
 // ================================================================ ADDED PIECES (new_prop.py appends below this line)
 
+// ---------------------------------------------------------------- motorcycle (side view, faces right)
+// Same units as Chair: give it the SAME x, y and s as the rider (<Person pose="sit" view="side" />, hip point). `spin` = wheel angle in degrees.
+export const Motorcycle: React.FC<{ x: number; y: number; s?: number; spin?: number; flip?: boolean; color?: string }> = ({ x, y, s = 1, spin = 0, flip, color = '#c0392b' }) => {
+  const k = seatK(s);
+  const Wheel: React.FC<{ cx: number }> = ({ cx }) => (
+    <g transform={`translate(${cx},38)`}>
+      <circle r={32} fill="#1b1b1f" stroke={OL} strokeWidth={2.5} />
+      <circle r={20} fill="#9aa0a8" stroke={OL} strokeWidth={2} />
+      <g transform={`rotate(${spin})`} stroke="#5a6068" strokeWidth={2.4}>
+        <path d="M-20 0H20M0 -20V20M-14 -14L14 14M14 -14L-14 14" />
+      </g>
+      <circle r={5} fill="#5a6068" />
+    </g>
+  );
+  return (
+    <g transform={`translate(${x},${y}) scale(${flip ? -k : k},${k}) translate(0,17) scale(1.5) translate(0,-17)`} strokeLinejoin="round" strokeLinecap="round">
+      <Wheel cx={-42} /><Wheel cx={92} />
+      <path d="M92 38 L70 -4" stroke="#7d848c" strokeWidth={7} fill="none" />
+      <path d="M58 -8 L78 -12" stroke="#222" strokeWidth={6} fill="none" />
+      <path d="M-42 38 L-8 26 L52 30 L70 -2" stroke={OL} strokeWidth={5} fill="none" />
+      <path d="M-46 14 Q-50 4 -36 8 L22 16 L22 24 L-30 28 Q-44 28 -46 14Z" fill="#2b2b30" stroke={OL} strokeWidth={2.5} />
+      <path d="M18 6 Q34 -6 56 4 Q62 10 56 22 L20 24Z" fill={color} stroke={OL} strokeWidth={2.5} />
+      <rect x={-12} y={26} width={54} height={16} rx={6} fill="#6b7077" stroke={OL} strokeWidth={2.5} />
+      <path d="M-44 36 L-72 34" stroke="#6b7077" strokeWidth={7} />
+      <circle cx={80} cy={-4} r={9} fill="#ffe9a0" stroke={OL} strokeWidth={2.5} />
+      <path d="M86 -4 L150 -22 L150 12Z" fill="#ffe9a0" opacity={0.16} stroke="none" />
+    </g>
+  );
+};
+
 // ---------------------------------------------------------------- seats for sitting characters
 // Sitting characters have no seat of their own. Give a seat the SAME x, y and s as the sitter:
 //   <Chair x={270} y={520} s={0.8} />  then  <Person x={270} y={520} s={0.8} pose="sit" />

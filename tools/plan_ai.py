@@ -64,7 +64,7 @@ def call(prompt, model):
 numbered = '\n'.join(f'{i}. {t}' for i, t in enumerate(cues, 1))
 prompt = f"""You are the director of a Bangla animated story video. Below are the numbered narration lines (SRT cues). Plan the scenes.
 
-Return ONLY JSON: {{"scenes":[{{"caps":[firstCueNo,lastCueNo],"place":"...","mood":"day|dusk|rain|night","shot":"wide|medium|close","cast":[{{"who":"...","expr":"...","pos":"left|center|right","move":"none|walk_left|walk_right"}}],"fx":[]}}],"speakers":{{"cueNo":"who"}}}}
+Return ONLY JSON: {{"scenes":[{{"caps":[firstCueNo,lastCueNo],"place":"...","mood":"day|dusk|rain|night","shot":"wide|medium|close","cast":[{{"who":"...","expr":"...","pos":"left|center|right","move":"none|walk_left|walk_right"}}],"ride":false,"fx":[]}}],"speakers":{{"cueNo":"who"}}}}
 
 RULES
 - {N} cues in total. Scenes are in order, contiguous, cover cue 1 to cue {N} exactly, no gaps, no overlap. About {max(4, min(18, N // 3 or 1))} scenes: change the scene when the place, the people, the time or the action changes.
@@ -76,6 +76,9 @@ RULES
 - TIME OF DAY: mood must follow the narration. Day, morning, noon, "green village", happy daytime = day. Evening = dusk. Rain = rain. Night, dark, ghosts = night. Do NOT use night for a daytime line. The first scene of a happy village story is normally day.
 - ONLY the people and ghosts that the narration itself mentions or clearly implies may appear. Never add a new person (for example an old man) who is not named in those lines. A moral or closing line ("greed ruins people", "he never was greedy again") is spoken by the narrator: show the main character (rahim), and leave it out of speakers.
 - A scene that shows someone walking, going out, running home or coming back: shot wide, and give that one character move walk_right or walk_left (the rest none). Otherwise move is none. Not more than half of the scenes should have a walker.
+- If the narration says someone RIDES a motorcycle or bike (motorcycle, bike, চালিয়ে), make that scene place road, shot wide, ride true, and put ONLY the rider in cast. ride is false everywhere else.
+- speakers: only a cue that is completely inside quotation marks gets a speaker. A narrator line like: he said, "Baba, ... is narrator text: leave it out.
+- Use close shots rarely: at most 2 scenes in the whole video.
 - Use fx fog only for 1 or 2 really spooky scenes, never in a normal scene. Do not stack fog and dark in every scene.
 - fx optional list from: {', '.join(FX)} (fog/dark for scary night, lightning for storm or a shock).
 - speakers: for lines that are a character talking (inside quotes), map the cue number to who speaks; leave the narrator's lines out.
@@ -124,7 +127,7 @@ for j, s in enumerate(raw_sc):
     scenes.append({'caps': [a, b], 'place': s.get('place') if s.get('place') in PLACES else 'road',
                    'mood': s.get('mood') if s.get('mood') in ('day', 'dusk', 'rain', 'night') else 'night',
                    'shot': s.get('shot') if s.get('shot') in ('wide', 'medium', 'close') else None,
-                   'cast': cast, 'fx': [f for f in (s.get('fx') or []) if f in FX]})
+                   'cast': cast, 'fx': [f for f in (s.get('fx') or []) if f in FX], 'ride': bool(s.get('ride'))})
     nxt = b + 1
 if nxt <= N and scenes: scenes[-1]['caps'][1] = N
 if not scenes: print('empty plan'); sys.exit(5)

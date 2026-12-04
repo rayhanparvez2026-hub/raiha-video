@@ -47,7 +47,7 @@ for j, s in enumerate(plan['scenes']):
     cast = [c for c in s.get('cast', [])]
     for c in cast:
         if c['who'] == 'rahima': c.pop('fly', None); c['fly'] = False
-    sc.append({'s': round(s0,2), 'e': round(s1,2), 'place': s.get('place','road'), 'mood': s.get('mood','day'), 'shot': s.get('shot'), 'cast': cast, 'fx': s.get('fx', [])})
+    sc.append({'s': round(s0,2), 'e': round(s1,2), 'place': s.get('place','road'), 'mood': s.get('mood','day'), 'shot': s.get('shot'), 'cast': cast, 'fx': s.get('fx', []), **({'ride': True} if s.get('ride') else {})})
 for i in range(1, len(sc)):                      # make contiguous
     sc[i]['s'] = sc[i-1]['e'] = round((sc[i-1]['e'] + sc[i]['s'])/2, 2)
 for s in sc:
