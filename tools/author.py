@@ -18,7 +18,8 @@ def note(t):
 
 srt, mp3 = sys.argv[1], sys.argv[2]
 INS = open(sys.argv[3], encoding='utf-8').read().strip()[:8000] if len(sys.argv) > 3 and os.path.exists(sys.argv[3]) else ''
-KEY = os.environ.get('GEMINI_API_KEY', '')
+KEYS = [k.strip() for k in (os.environ.get('GEMINI_API_KEY', ''), os.environ.get('GEMINI_API_KEY_2', ''), os.environ.get('GEMINI_API_KEY_3', '')) if k and k.strip()]
+KEY = KEYS[0] if KEYS else ''
 def discover_models():
     """Ask the API which models this key can use; best first (pro, then flash, then lite)."""
     try:
@@ -57,6 +58,17 @@ def read(p):
     return open(p, encoding='utf-8').read()
 
 def gemini(prompt, model):
+    err = None
+    for ki, k in enumerate(KEYS):  # backup keys: when one key is out of quota, the next one is used
+        try:
+            return gemini_one(prompt, model, k)
+        except RuntimeError as e:
+            err = e
+            if '429' not in str(e): raise
+            print('key', ki + 1, 'is out of quota for', model, flush=True)
+    raise err
+
+def gemini_one(prompt, model, KEY):
     url = f'https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={KEY}'
     parts_in = prompt if isinstance(prompt, list) else [{'text': prompt}]
     body = json.dumps({'contents': [{'role': 'user', 'parts': parts_in}],
